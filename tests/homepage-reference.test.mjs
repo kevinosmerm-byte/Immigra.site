@@ -10,7 +10,7 @@ test('web homepage uses existing navigation and preserves native homepage bounda
  for(const id of ['citizenship','asylum','residency'])assert.equal(moduleFromHash(moduleHash(id)),id);
 });
 test('homepage offers study and a real sample reader without microphone capture',()=>{
- assert.match(home,/Comenzar gratis/);
+ assert.match(home,/Comienza a estudiar gratis.*Start studying for free/);
  assert.match(home,/no asesoría legal/);
  assert.doesNotMatch(home,/getUserMedia|MediaRecorder|fetch\(|InterviewPreview|setTimeout|useReducer/);
  assert.match(home,/type="button"/);
