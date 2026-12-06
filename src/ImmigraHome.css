@@ -1,24 +1,24 @@
 /* New user PNG composition; interview materials come from the supplied HTML component. */
 html[data-experience="web"] #main:has(.immigra-home){max-width:1500px;padding:0 32px}
 /* Keep the shared blue artwork visible on the homepage too. */
-html[data-experience="web"] body:has(.immigra-home)::before{background:#edf5ff url('/media/web-background.png') center center/cover no-repeat}
+html[data-experience="web"] body:has(.immigra-home)::before{background:#edf5ff url('/media/web-background-v2.webp') center center/cover no-repeat}
 .immigra-home{max-width:1450px;margin:0 auto;padding:30px 0;color:#152342;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
 .immigra-home .ih-hero{display:grid;grid-template-columns:minmax(0,.76fr) minmax(0,1.24fr);align-items:center;gap:10px;margin-bottom:28px}
 .immigra-home .ih-intro{display:block;min-width:0;margin:0;padding:0 0 0 28px;background:transparent;border:0;box-shadow:none;text-align:left}
-.immigra-home .ih-eyebrow{font-size:11px;font-weight:750;letter-spacing:3px;color:#5377b6;margin:0 0 28px}
+.immigra-home .ih-eyebrow{font-size:11px;font-weight:750;letter-spacing:3px;color:#365d8e;margin:0 0 28px}
 .immigra-home h1{font-size:clamp(42px,4.7vw,70px);font-weight:850;line-height:1.01;letter-spacing:-3px;margin:0 0 22px;color:#030711}
 .immigra-home h1 span{color:#0759f7;background:linear-gradient(135deg,#0061ff 38%,#4879ff);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .immigra-home .ih-intro>p:not(.ih-eyebrow){font-size:clamp(16px,1.3vw,20px);line-height:1.5;color:#52658c;margin:0}
 .immigra-home .ih-hero-actions{display:flex;align-items:center;gap:14px;margin:28px 0;flex-wrap:wrap}
 .immigra-home .ih-start,.immigra-home .ih-see-how{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:56px;border-radius:19px;padding:15px 20px;font:inherit;font-size:16px;font-weight:750;cursor:pointer}
-.immigra-home .ih-start{border:1px solid #6eabff;background:linear-gradient(110deg,#207fff,#0050f2);color:white;box-shadow:0 12px 25px #2c70f63b}
+.immigra-home .ih-start{border:1px solid #6eabff;background:linear-gradient(110deg,#175ccd,#0047bb);color:white;box-shadow:0 12px 25px #2c70f63b}
 .immigra-home .ih-see-how{border:1px solid #d8e5fa;background:#ffffffa8;color:#0b1426}
 .immigra-home .ih-play-circle{display:grid;place-items:center;width:24px;height:24px;border:2px solid currentColor;border-radius:50%}
 .immigra-home .ih-play-circle svg{width:17px;height:17px}
 .immigra-home .ih-study-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;scroll-margin-top:110px}
-.immigra-home .ih-study-card{--study-accent:#0061f4;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:315px;width:100%;margin:0;padding:26px;font:inherit;text-align:left;cursor:pointer;border:1px solid #ffffff;border-radius:26px;background:#f6fbff;box-shadow:0 10px 25px #6fa1d51a}
+.immigra-home .ih-study-card{--study-accent:#0053c9;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:315px;width:100%;margin:0;padding:26px;font:inherit;text-align:left;cursor:pointer;border:1px solid #ffffff;border-radius:26px;background:#f6fbff;box-shadow:0 10px 25px #6fa1d51a}
 .immigra-home .ih-study-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#ffffffee,#ffffff4a),var(--study-image) center/cover no-repeat;opacity:.8}
-.immigra-home .ih-citizenship{--study-image:url('/images/home/citizenship-background.webp')}.immigra-home .ih-asylum{--study-accent:#7825ed;--study-image:url('/images/home/asylum-scene.webp')}.immigra-home .ih-residency{--study-accent:#008a6b;--study-image:url('/images/home/residency-scene.webp')}
+.immigra-home .ih-citizenship{--study-image:url('/images/home/citizenship-background-card.webp')}.immigra-home .ih-asylum{--study-accent:#6524c7;--study-image:url('/images/home/asylum-scene-card.webp')}.immigra-home .ih-residency{--study-accent:#006b52;--study-image:url('/images/home/residency-scene-card.webp')}
 .immigra-home .ih-study-card>img{width:72px;height:72px;object-fit:contain;margin-bottom:15px}
 .immigra-home .ih-study-title{font-size:25px;font-weight:750;line-height:1.2;margin:0 0 10px;letter-spacing:-.5px;color:#101b32}
 .immigra-home .ih-study-description{font-size:16px;line-height:1.5;color:#4b6080;margin:0 0 22px;overflow-wrap:anywhere}

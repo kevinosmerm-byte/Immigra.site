@@ -4,6 +4,7 @@ import {isImmutableAsset} from './shared/asset-cache.mjs';
 import {seoPages} from './shared/seo-pages.mjs';
 import {applySecurityHeaders} from './server/security-headers.mjs';
 import {serveFile} from './server/static-file.mjs';
+import {sendNotFound} from './server/not-found.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const base=path.dirname(fileURLToPath(import.meta.url));
@@ -19,8 +20,9 @@ for(const [name,port,dir] of [['ImmigrationAI',configuredPort,'dist']]){
  const root=path.join(base,dir);
  const server=http.createServer(async(req,res)=>{
   applySecurityHeaders(req,res,{production:process.env.NODE_ENV==='production'||process.env.RENDER==='true'});
+  let pathname='';
   try{
-   const url=new URL(req.url,'http://localhost');const pathname=decodeURIComponent(url.pathname);
+   const url=new URL(req.url,'http://localhost');pathname=decodeURIComponent(url.pathname);
    if(pathname==='/citizenship'||pathname==='/citizenship/'){
     res.writeHead(301,{Location:'/en/citizenship'+url.search});return res.end();
    }
@@ -35,7 +37,12 @@ for(const [name,port,dir] of [['ImmigrationAI',configuredPort,'dist']]){
    if(relative.split('/').some(s=>s.startsWith('.')||s.startsWith('_'))){res.writeHead(404);return res.end();}
    const target=path.resolve(root,relative);if(!target.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
    await serveFile(req,res,target,mime[path.extname(target)]||'application/octet-stream',{immutable:isImmutableAsset(relative)});
-  }catch{res.writeHead(404);res.end('Not found');}
+  }catch(error){
+   if(res.headersSent){if(!res.writableEnded)res.destroy(error);return;}
+   if(error instanceof URIError){res.writeHead(400,{'Content-Type':'text/plain; charset=utf-8'});return res.end(req.method==='HEAD'?undefined:'Bad request');}
+   if(error.code && !['ENOENT','ENOTDIR'].includes(error.code)){res.writeHead(500,{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'});return res.end(req.method==='HEAD'?undefined:'Server error');}
+   sendNotFound(req,res,pathname);
+  }
  });
  server.on('error',error=>{console.error(name+': '+error.code);for(const s of servers)s.close();process.exitCode=1;});
  servers.push(server);server.listen(port,host,()=>console.log(name+': http://127.0.0.1:'+port));
