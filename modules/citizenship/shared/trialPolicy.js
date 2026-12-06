@@ -3,7 +3,7 @@ export const TRIAL_DAYS = 7;
 
 export function isVerifiedPracticeAccess(access) {
   return access?.policyVersion === TRIAL_POLICY_VERSION && access.allowed === true
-    && ["trial_active", "subscribed"].includes(access.status);
+    && ["trial_active", "subscribed", "web_free"].includes(access.status);
 }
 
 export function premiumFeatureForScreen(screen, mode = "full") {

@@ -1,3 +1,4 @@
+import {requestWebFreeConfig, webCheckoutPaused} from './webFreePractice.js';
 import {createAccountDeletionHandler} from './accountDeletion.js';
 import { Router } from "express";
 import { randomUUID,createHash } from "node:crypto";
@@ -40,7 +41,7 @@ router.get("/status", (_req, res) => {
   res.json(getAccountConfiguration());
 });
 
-router.get("/public-config", async (_req, res) => {
+router.get("/public-config", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const [promotionAccess, aiFeatures] = await Promise.all([
     isPromotionalAiAccessAllowed(),
@@ -48,13 +49,15 @@ router.get("/public-config", async (_req, res) => {
   ]);
   const policyReady = await isPracticePolicyReady();
   const billing = getBillingConfiguration();
+  const free=policyReady?requestWebFreeConfig(req):null;
   res.json({
     ...getPublicAccountConfiguration(),
     promotionAccess,
     aiFeatures,
-    billing: { ...billing, enabled: billing.enabled && policyReady },
+    billing: { ...billing, enabled: billing.enabled && policyReady && !webCheckoutPaused(), portalAvailable: billing.enabled && policyReady },
+    webFreeAccess:free?{dailyActions:free.daily}:null,
     practicePolicyReady: policyReady,
-    trialPolicy: { days: 7, start: "first_premium_use", unlimited: true, requiresAccount: false, emailOnly: true, verificationRequiredAfterTrial: false, verificationRequiredForPrivateAccount: true },
+    trialPolicy: free?{days:null,unlimited:false,requiresAccount:true,emailOnly:false,verificationRequiredForPrivateAccount:true}:{ days: 7, start: "first_premium_use", unlimited: true, requiresAccount: false, emailOnly: true, verificationRequiredAfterTrial: false, verificationRequiredForPrivateAccount: true },
   });
 });
 
@@ -68,6 +71,7 @@ router.get('/email-trial/session',async(req,res)=>{
 router.delete('/email-trial/session',(_req,res)=>{clearEmailTrialSession(res);res.status(204).end();});
 router.post('/email-trial',async(req,res)=>{
  res.set('Cache-Control','no-store');
+ if(requestWebFreeConfig(req))return res.status(403).json({code:'verification_required'});
  try{
   if(!await isPracticePolicyReady())return res.status(503).json({error:'Trial access is not ready.',code:'access_policy_unavailable'});
   const subjectHash=await consumeDistributedRateLimit({bucket:'email-trial-registration',subjectHash:createHash('sha256').update(req.ip||'unknown').digest('hex'),limit:5,windowSeconds:600});
@@ -148,7 +152,7 @@ router.post("/events", async (req, res) => {
 router.get("/usage", async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
-    res.json(await getUsageSnapshot(req.account.userId));
+    res.json(await getUsageSnapshot(req.account.userId,req));
   } catch (error) {
     console.error("Account usage error", { message: error.message, cause: error.cause?.code });
     res.status(503).json({ error: "AI usage is temporarily unavailable.", code: "usage_unavailable" });
@@ -186,7 +190,7 @@ router.post("/sessions", async (req, res) => {
 
   try {
     res.set("Cache-Control", "no-store");
-    const decision = await startAiSession({ userId: req.account.userId, feature, idempotencyKey });
+    const decision = await startAiSession({ userId: req.account.userId, feature, idempotencyKey, req });
     return res.status(decision?.allowed ? 201 : 403).json(decision);
   } catch (error) {
     console.error("AI session start error", { feature, message: error.message, cause: error.cause?.code });

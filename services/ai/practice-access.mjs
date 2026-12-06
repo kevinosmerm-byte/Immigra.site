@@ -5,9 +5,9 @@ import { isVerifiedPracticeAccess } from '../../modules/citizenship/shared/trial
 export function createPracticeAccess({ getPracticeAccess, startAiSession, finishAiSession }) {
   return async (req, res, next) => {
     try {
-      let access = await getPracticeAccess(req.account.userId);
+      let access = await getPracticeAccess(req.account.userId,req);
       if (access?.status === 'not_started') {
-        const result = await startAiSession({userId:req.account.userId, feature:'realInterview', idempotencyKey:randomUUID()});
+        const result = await startAiSession({userId:req.account.userId, feature:'realInterview', idempotencyKey:randomUUID(),req});
         access = result?.access;
         if (result?.sessionId) await finishAiSession({userId:req.account.userId,sessionId:result.sessionId,outcome:'auto'});
       }

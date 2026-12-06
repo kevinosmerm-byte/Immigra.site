@@ -1,0 +1,40 @@
+// Server-only rollout switch. Native purchase and entitlement paths remain separate.
+export function webFreeConfig(env=process.env) {
+ if (env.IMMIGRA_OPEN_WEB_FREE!=='true') return null;
+ const read=(value,fallback,max)=>value==null||value===''?fallback:/^\d+$/.test(value)&&Number(value)>0&&Number(value)<=max?Number(value):null;
+ const daily=read(env.IMMIGRA_WEB_FREE_ACTIONS_PER_DAY,20,100);
+ const globalDaily=read(env.IMMIGRA_WEB_FREE_GLOBAL_ACTIONS_PER_DAY,200,10000);
+ return daily&&globalDaily&&globalDaily>=daily?{daily,globalDaily}:null;
+}
+
+function isWebRequest(req) {
+ const origin=req?.get?.('origin');
+ if(origin==='https://immigra.site')return true;
+ if(req?.get?.('x-immigra-client')==='native'||['capacitor://localhost','http://localhost','https://localhost'].includes(origin))return false;
+ return true;
+}
+
+export function requestWebFreeConfig(req,env=process.env){return isWebRequest(req)?webFreeConfig(env):null;}
+
+export const webCheckoutPaused=(env=process.env)=>env.IMMIGRA_OPEN_WEB_FREE==='true';
+
+// Fixed UTC quota; account/global reservations are atomic and shared across instances.
+export function createWebFreeActionGate({getAccess,reserve,env=process.env}){
+ return async(req,res,next)=>{
+  if(!requestWebFreeConfig(req,env)){
+   if(isWebRequest(req)&&webCheckoutPaused(env)&&!webFreeConfig(env))return res.status(503).json({error:'QUOTA_UNAVAILABLE'});
+   return next();
+  }
+  if(req.account.emailTrial||req.account.emailVerified===false)return res.status(403).json({error:'AUTHENTICATION_REQUIRED',code:'verification_required'});
+  try{
+   const guest=req.account.userId.startsWith('guest:');
+   const access=guest?null:(req.practiceAccess??await getAccess(req.account.userId,req));
+   if(access?.status==='subscribed'&&access.allowed===true)return next();
+   const result=await reserve(guest?null:req.account.userId,requestWebFreeConfig(req,env));
+   if(result?.allowed===true)return next();
+   if(result?.allowed!==false)throw Error('Invalid quota response');
+   if(Number.isInteger(result.retryAfterSeconds))res.set('Retry-After',String(result.retryAfterSeconds));
+   return res.status(429).json({error:'DAILY_LIMIT',code:'daily_limit',reason:result.reason,resetsAt:result.resetsAt});
+  }catch{return res.status(503).json({error:'QUOTA_UNAVAILABLE'});}
+ };
+}

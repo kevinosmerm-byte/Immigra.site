@@ -232,7 +232,7 @@ export function Onboarding({ language, onLanguageChange, onComplete }) {
 
 export function LegalSettings({ embedded = false, onBack, onRestartOnboarding, language = "en", themePreference = "dark", onThemeChange }) {
   const {preferences,setPreferences}=useGlass();
-  const {session,exportAccountData}=useAccount();
+  const {session,exportAccountData,webFreeAccess}=useAccount();
   const [exporting,setExporting]=useState(false);
   const [exportError,setExportError]=useState(false);
   const es=language==='es';
@@ -337,7 +337,7 @@ export function LegalSettings({ embedded = false, onBack, onRestartOnboarding, l
                 <button onClick={() => setOpenSection(isOpen ? "" : section.id)} aria-expanded={isOpen} aria-controls={`legal-${section.id}`}>
                   <span>{language === "es" ? spanishTitles[section.id] : section.title}</span><span aria-hidden="true">{isOpen ? "−" : "+"}</span>
                 </button>
-                {isOpen && <div id={`legal-${section.id}`} className="legal-item-body" lang={language}>{language === "es" ? <SpanishLegalContent id={section.id} /> : section.content}</div>}
+                {isOpen && <div id={`legal-${section.id}`} className="legal-item-body" lang={language}>{webFreeAccess&&['privacy','terms'].includes(section.id)?<p><a href={section.id==='privacy'?(language==='es'?'/privacidad':'/privacy'):(language==='es'?'/terminos':'/terms')}>{language==='es'?'Leer el documento web vigente':'Read the current web document'}</a></p>:language === "es" ? <SpanishLegalContent id={section.id} /> : section.content}</div>}
               </article>
             );
           })}
