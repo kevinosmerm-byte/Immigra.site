@@ -1,3 +1,4 @@
+import {webFreeConfig} from './modules/citizenship/server/webFreePractice.js';
 import http from 'node:http';
 import {campaignQuery} from './shared/campaign-query.mjs';
 import {isImmutableAsset} from './shared/asset-cache.mjs';
@@ -33,7 +34,7 @@ for(const [name,port,dir] of [['ImmigrationAI',configuredPort,'dist']]){
    const publicPage=/^\/(sources|fuentes|privacy|privacidad|terms|terminos|support|soporte|delete-account|eliminar-cuenta|ciudadania|asilo|residencia|en\/(citizenship|asylum|residency))\/?$/.test(pathname);
    const relative=pathname==='/'?'index.html':publicPage?pathname.replace(/^\/+|\/+$/g,'')+'/index.html':pathname.replace(/^\/+/, '');
    if(relative.split('/').some(s=>s.startsWith('.')||s.startsWith('_'))){res.writeHead(404);return res.end();}
-   const target=path.resolve(root,relative);if(!target.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
+   const target=path.resolve(root,publicPage&&backend&&webFreeConfig()?'_web-free/'+relative:relative);if(!target.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
    await serveFile(req,res,target,mime[path.extname(target)]||'application/octet-stream',{immutable:isImmutableAsset(relative)});
   }catch{res.writeHead(404);res.end('Not found');}
  });

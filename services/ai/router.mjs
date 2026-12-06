@@ -10,7 +10,7 @@ import express from '../../modules/citizenship/node_modules/express/index.js';
 import cors from '../../modules/citizenship/node_modules/cors/lib/index.js';
 import {createInterviewAIEngine} from './interview-engine.mjs';
 // Dependencies are injected for HTTP tests without credentials or paid calls.
-export function createPlatformRouter({citizenship,requireAccount,submitAiReport,requirePractice=(_req,res)=>res.status(503).json({error:"ACCESS_UNAVAILABLE"}),getUsageSnapshot,reserveAsylumQuota,reserveAudioQuota,reserveInterviewQuota,reserveConversationQuota,reserveGuestDemo,limitDemo,analysisFetch=fetch,env={}}){
+export function createPlatformRouter({citizenship,requireAccount,submitAiReport,freeAction=(_req,_res,next)=>next(),requirePractice=(_req,res)=>res.status(503).json({error:"ACCESS_UNAVAILABLE"}),getUsageSnapshot,reserveAsylumQuota,reserveAudioQuota,reserveInterviewQuota,reserveConversationQuota,reserveGuestDemo,limitDemo,analysisFetch=fetch,env={}}){
  const app=express();app.disable('x-powered-by');
  const allowedOrigins=new Set(['http://127.0.0.1:4388','http://localhost:4388','capacitor://localhost','http://localhost','https://localhost',...(env.CORS_ORIGIN||'').split(',').map(origin=>origin.trim()).filter(Boolean)]);
  app.use((req,res,next)=>{res.set('Cache-Control','no-store');const origin=req.get('origin');if(origin&&!allowedOrigins.has(origin))return res.status(403).json({error:'ORIGIN_DENIED'});next();});
@@ -26,7 +26,10 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
  });
  const demo=createDemoAccess({secret:env.DEMO_SIGNING_SECRET||env.SUPABASE_SECRET_KEY,reserve:reserveGuestDemo,limit:limitDemo});
  const signedIn=req=>Boolean(req.get('authorization'));
- const interviewAccess=(req,res,next)=>signedIn(req)?requireAccount(req,res,()=>requirePractice(req,res,next)):demo.authorize(['realInterview','classicInterview','speaking','coach'])(req,res,next);
+ const interviewAccess=(req,res,next)=>{
+  const withQuota=()=>freeAction(req,res,next);
+  return signedIn(req)?requireAccount(req,res,()=>requirePractice(req,res,withQuota)):demo.authorize(['realInterview','classicInterview','speaking','coach'])(req,res,withQuota);
+ };
  app.post('/api/demo/start',express.json({limit:'2kb'}),demo.start);
  const interviews=createInterviewAIEngine({env,fetchImpl:analysisFetch,reserveSessionQuota:reserveConversationQuota,reserveTurnQuota:reserveInterviewQuota});
  const interviewError=(res,error)=>{const code=error?.message;logDiagnostic('INTERVIEW_ERROR',{code,status:error?.status});const known={LOCAL_EVALUATOR_REQUIRED:400,STALE_QUESTION:409,INTERVIEW_COMPLETE:409,GUEST_SESSION_EXPIRED:401,PROVIDER_AUTH_FAILED:502,PROVIDER_ACCESS_DENIED:502,PROVIDER_BAD_REQUEST:502,INVALID_PROVIDER_SESSION:502,QUOTA_UNAVAILABLE:503,AI_NOT_CONFIGURED:503,INVALID_SETTINGS:400,INVALID_SDP:400,INVALID_INPUT:400,DAILY_LIMIT:429,SESSION_EXPIRED:410,SESSION_LIMIT:429,TURN_IN_PROGRESS:409,PROVIDER_LIMIT:502,PROVIDER_UNAVAILABLE:502,INCOMPLETE_EVALUATION:502,INVALID_EVALUATION:502,UNGROUNDED_EVALUATION:502};return res.status(known[code]||503).json({error:known[code]?code:'INTERVIEW_UNAVAILABLE'});};
@@ -41,7 +44,7 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
   if(module==='asylum'&&reserveAsylumQuota)return {ready:true,provider:'OpenAI',daily_limit:null,trial_days:7};
   return {ready:false,reason:'MODULE_POLICY_NOT_CONFIGURED'};
  };
- app.get('/api/v1/me/access',requireAccount,async(req,res)=>res.json({identity:req.account.userId,citizenship:{authority:'immigration-ai',usage:await getUsageSnapshot(req.account.userId)},asylum:status('asylum'),residency:status('residency')}));
+ app.get('/api/v1/me/access',requireAccount,async(req,res)=>res.json({identity:req.account.userId,citizenship:{authority:'immigration-ai',usage:await getUsageSnapshot(req.account.userId,req)},asylum:status('asylum'),residency:status('residency')}));
  app.get('/api/asylum/session',(req,res,next)=>signedIn(req)?requireAccount(req,res,next):demo.identity(req,res,next),(req,res)=>res.json({authenticated:true,provider:req.account.userId.startsWith('guest:')?'demo':'supabase'}));
  for(const [module,path] of [['asylum','/api/asylum/status'],['residency','/api/realtime/status']])app.get(path,(req,res)=>res.json({...status(module),authentication_required:!demo.available}));
  // Paid actions share Immigra's seven-day first-use policy.
@@ -85,9 +88,9 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
   if(!paid.has(req.path))return next();
   if(env.PLATFORM_AI_ENABLED!=='true')return res.status(503).json({error:'AI_DISABLED'});
   // The original server alone authorizes the AI session and meters its usage.
-  if(signedIn(req))return requireAccount(req,res,next);
+  if(signedIn(req))return requireAccount(req,res,()=>freeAction(req,res,next));
   const features={'/evaluate-writing':['writing'],'/transcribe':['speaking','coach','classicInterview','realInterview'],'/evaluate-reading':['speaking'],'/coach':['coach','realInterview'],'/avatar/session':['realInterview']};
-  return demo.authorize(features[req.path])(req,res,next);
+  return demo.authorize(features[req.path])(req,res,()=>freeAction(req,res,next));
  },citizenship);
  app.use((error,req,res,next)=>res.status(error?.status===413?413:503).json({error:error?.status===413?'BODY_TOO_LARGE':'SERVICE_UNAVAILABLE'}));
  return app;

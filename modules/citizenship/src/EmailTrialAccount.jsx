@@ -11,14 +11,15 @@ import {useEmailLinkDelivery} from '../../../shared/useEmailLinkDelivery.js';
 
 const focus='focus-visible:outline-2! focus-visible:outline-offset-4! focus-visible:outline-blue-600!';
 const button=`trial-glass-button min-h-12! disabled:opacity-50! ${focus}`;
-export default function EmailTrialAccount({language='es',session,usage,billing={},webBillingEnabled,openCheckout,switchGuestCheckout,startEmailTrial,sendMagicLink,signOut,onContinue,modalRef,embedded,onClose,signInError=false}){
+export default function EmailTrialAccount({language='es',session,usage,billing={},webFreeAccess,webBillingEnabled,openCheckout,switchGuestCheckout,startEmailTrial,sendMagicLink,signOut,onContinue,modalRef,embedded,onClose,signInError=false}){
  const es=language==='es',t=(a,b)=>es?a:b;
  const billingReturn=new URLSearchParams(window.location.search).get('billing');
- const expired=usage?.access?.status==='trial_expired';
- const trialEnd=usage?.access?.trialEndsAt?new Date(usage.access.trialEndsAt):null;
+ const free=Boolean(webFreeAccess);
+ const expired=!free&&usage?.access?.status==='trial_expired';
+ const trialEnd=!free&&usage?.access?.trialEndsAt?new Date(usage.access.trialEndsAt):null;
  const [email,setEmail]=useState(session?.user?.email||lastAccountEmail()),[verify,setVerify]=useState(()=>Boolean(signInError)),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [selectedPlan,setSelectedPlan]=useState(()=>readCheckoutIntent(session?.user?.email||lastAccountEmail()));
- const signingIn=verify;
+ const signingIn=free||verify;
  const linkDelivery=useEmailLinkDelivery();
  const inFlight=useRef(false);
  const [openingCheckout,setOpeningCheckout]=useState(false);
@@ -28,7 +29,7 @@ export default function EmailTrialAccount({language='es',session,usage,billing={
  async function submit(event){
   event.preventDefault();if(inFlight.current)return;inFlight.current=true;setBusy(true);setMessage('');setBillingReference('');
   try{
-   if(signingIn){const plan=readCheckoutIntent(email);if(plan)saveCheckoutIntent(plan,email);if(await linkDelivery.send(()=>sendMagicLink(email.trim())))setMessage(t('Enlace enviado. Revisa tu correo y spam; abre el mensaje más reciente. Puedes corregir la dirección o reenviarlo cuando termine la espera.','Link sent. Check your inbox and spam; open the latest message. You can edit the address or resend after the wait.'));}
+   if(signingIn){const plan=free?null:readCheckoutIntent(email);if(plan)saveCheckoutIntent(plan,email);if(await linkDelivery.send(()=>sendMagicLink(email.trim())))setMessage(t('Enlace enviado. Revisa tu correo y spam; abre el mensaje más reciente. Puedes corregir la dirección o reenviarlo cuando termine la espera.','Link sent. Check your inbox and spam; open the latest message. You can edit the address or resend after the wait.'));}
    else{await startEmailTrial(email.trim());onContinue();}
   }catch(error){
    captureReference(error);
@@ -62,42 +63,42 @@ export default function EmailTrialAccount({language='es',session,usage,billing={
  const switchPrice=new Intl.NumberFormat(es?'es-US':'en-US',{style:'currency',currency:'USD'}).format(Number(switchCents)/100);
  const content=<section ref={modalRef} role={embedded?'region':'dialog'} aria-modal={embedded?undefined:true} aria-labelledby="email-trial-title" className={`email-trial-account mx-auto! my-6! space-y-5! rounded-3xl! border! border-white/50! p-5!  shadow-sm! backdrop-blur-md! sm:p-8! ${embedded?'':'fixed! inset-x-4! top-8! z-50! max-h-[85dvh]! overflow-y-auto!'}`}>
   {!embedded&&<button type="button" className={`min-h-11! rounded-xl! bg-slate-100! px-4! text-slate-800! ${focus}`} onClick={onClose}>{t('Cerrar','Close')}</button>}
-  <h1 id="email-trial-title" className="m-0! text-3xl! font-bold! ">{verify?t('Verifica tu correo para continuar','Verify your email to continue'):expired?t('Tu prueba gratuita terminó','Your free trial has ended'):t('Tu cuenta de Immigra','Your Immigra account')}</h1>
-  <p className="text-base! leading-relaxed! ">{!webBillingEnabled?t('Entra para consultar tu acceso a entrevistas e IA. El estudio gratuito sigue disponible.','Sign in to check your interview and AI access. Free study remains available.'):verify?t('Usa el enlace seguro para entrar o administrar una cuenta existente. Si elegiste un plan, continuaremos después de entrar.','Use the secure link to sign in or manage an existing account. If you selected a plan, we will continue after sign-in.'):expired?t('El estudio gratuito sigue disponible. Elige una suscripción para continuar con entrevistas e IA.','Free study remains available. Choose a subscription to continue interviews and AI.'):t('Crea tu cuenta para acceder a siete días de entrevistas con IA.','Create your account for seven days of AI interview practice.')}</p>
+  <h1 id="email-trial-title" className="m-0! text-3xl! font-bold! ">{free?t('Estudio e IA gratis','Free study and AI'):verify?t('Verifica tu correo para continuar','Verify your email to continue'):expired?t('Tu prueba gratuita terminó','Your free trial has ended'):t('Tu cuenta de Immigra','Your Immigra account')}</h1>
+  <p className="text-base! leading-relaxed! ">{free?t('El acceso web no vence. Verifica tu correo para practicar con IA. No necesitas tarjeta.','Web access does not expire. Verify your email to practice with AI. No card required.'):!webBillingEnabled?t('Entra para consultar tu acceso a entrevistas e IA. El estudio gratuito sigue disponible.','Sign in to check your interview and AI access. Free study remains available.'):verify?t('Usa el enlace seguro para entrar o administrar una cuenta existente. Si elegiste un plan, continuaremos después de entrar.','Use the secure link to sign in or manage an existing account. If you selected a plan, we will continue after sign-in.'):expired?t('El estudio gratuito sigue disponible. Elige una suscripción para continuar con entrevistas e IA.','Free study remains available. Choose a subscription to continue interviews and AI.'):t('Crea tu cuenta para acceder a siete días de entrevistas con IA.','Create your account for seven days of AI interview practice.')}</p>
   {openingCheckout&&<p role="status" className="rounded-xl! bg-blue-50! p-4! font-semibold! text-blue-950!">{t('Abriendo el pago seguro de Stripe…','Opening secure Stripe checkout…')}</p>}
   {pendingGuestCheckout()&&<button type="button" className={button} disabled={busy} onClick={()=>resumeGuestCheckout()}>{t('Ya inicié una compra · comprobar pago','I started a purchase · check payment')}</button>}
   {billingReturn==='success'&&<div role="status" className="rounded-2xl! bg-emerald-50! p-4! text-emerald-950!">{usage?.tier==='pro'?t('Tu suscripción está activa. Ya puedes continuar.','Your subscription is active. You can continue now.'):t('Estamos comprobando tu suscripción con Stripe. El acceso se activa cuando el servidor confirma el pago.','We are checking your subscription with Stripe. Access activates when the server confirms payment.')}</div>}
   {billingReturn==='cancelled'&&<p role="status" className="rounded-2xl! bg-blue-50! p-4! text-blue-950!">{t('Puedes retomar el pago eligiendo tu plan.','You can resume checkout by choosing your plan.')}</p>}
   <div className={`trial-content-grid ${webBillingEnabled&&usage?.tier!=='pro'?'trial-content-grid--plans':''}`}>
   <div className="trial-access-column">
-  {!session&&<div className="trial-access-choices" role="group" aria-label={t('Acceso a tu cuenta','Account access')}>
+  {!free&&!session&&<div className="trial-access-choices" role="group" aria-label={t('Acceso a tu cuenta','Account access')}>
    <button type="button" className="trial-glass-button" disabled={busy} aria-pressed={!signingIn} onClick={()=>setVerify(false)}>{t('Crear cuenta','Create account')}</button>
    <button type="button" className="trial-glass-button" disabled={busy} aria-pressed={signingIn} onClick={()=>setVerify(true)}>{t('Iniciar sesión','Sign in')}</button>
   </div>}
   <div className="account-access-panel">
-  {session&&!verify?<div className="space-y-3! rounded-2xl! bg-emerald-50! p-5! text-emerald-950!">
+  {session&&!verify&&!free?<div className="space-y-3! rounded-2xl! bg-emerald-50! p-5! text-emerald-950!">
    <strong>{session.user.email}</strong><p>{usage?.tier==='pro'?t('Tu suscripción está activa.','Your subscription is active.'):expired?t('Elige un plan para continuar con entrevistas e IA.','Choose a plan to continue interviews and AI.'):usage?.access?.status==='trial_active'?t(`Prueba activa · ${usage.access.remainingDays??7} días restantes.`,`Trial active · ${usage.access.remainingDays??7} days remaining.`):t('Consulta aquí el estado de tu prueba de siete días al registrarte.','Check the status of your seven-day trial here after registering.')}</p>
    {trialEnd&&Number.isFinite(trialEnd.getTime())&&<p>{t('Fin de tu prueba: ','Your trial ends: ')}<time dateTime={trialEnd.toISOString()}>{trialEnd.toLocaleString(es?'es-US':'en-US')}</time></p>}
    {!expired&&<button type="button" className={button} disabled={busy} onClick={onContinue}>{t('Continuar practicando','Continue practicing')}</button>}
   </div>:<form onSubmit={submit} className="space-y-3!" aria-busy={busy}>
    {!signingIn&&<><h2 className="text-xl! font-bold! ">{t('Prueba gratis durante 7 días','Try free for 7 days')}</h2><p className="text-sm! ">{t('Los 7 días comienzan al registrar tu correo. Sin tarjeta ni cobros automáticos.','Your seven days start when you register your email. No card or automatic charges.')}</p></>}
-   {signingIn&&<p className="text-base! ">{t('Para acceder a una cuenta existente, confirma tu identidad con el enlace seguro. Después de los siete días, las entrevistas y funciones de pago requieren una suscripción activa.','To access an existing account, verify your identity with a secure link. After seven days, interviews and paid features require an active subscription.')}</p>}
+   {signingIn&&<p className="text-base! ">{free?t('Te enviaremos un enlace seguro para verificar tu correo.','We will email you a secure verification link.'):t('Para acceder a una cuenta existente, confirma tu identidad con el enlace seguro. Después de los siete días, las entrevistas y funciones de pago requieren una suscripción activa.','To access an existing account, verify your identity with a secure link. After seven days, interviews and paid features require an active subscription.')}</p>}
    <label htmlFor="email-trial-email" className="block! font-semibold!">{t('Correo electrónico','Email address')}</label>
    <input id="email-trial-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event=>setEmail(event.target.value)} disabled={busy} className={`min-h-12! w-full! rounded-xl! border! px-4! py-3! text-base!  ${focus}`}/>
    <button type="submit" disabled={busy||(signingIn&&linkDelivery.remaining>0)} className={`${button} w-full!`}>{busy?t('Un momento…','One moment…'):signingIn&&linkDelivery.remaining>0?t(`Reenviar en ${linkDelivery.remaining} s`,`Resend in ${linkDelivery.remaining}s`):signingIn?t('Enviar enlace seguro','Send secure link'):t('Comenzar gratis con mi correo','Start free with my email')}</button>
   </form>}
   {message&&<p role="status" className="rounded-xl! bg-blue-50! p-4! text-sm! leading-relaxed! text-blue-950!">{message}</p>}
   {signingIn&&['error','limited'].includes(linkDelivery.status)&&<p role="status">{linkDelivery.status==='limited'?t('Espera antes de pedir otro enlace. Revisa si ya llegó el correo más reciente.','Wait before requesting another link. Check whether the latest email has arrived.'):t('No pudimos enviar el enlace. Revisa el correo y la conexión y vuelve a intentarlo.','We could not send the link. Check your address and connection, then try again.')}</p>}
-  {(!session||verify)&&<GoogleSignInButton language={language} disabled={busy} onBusyChange={setBusy}/>}
-  {(!session||verify)&&<PasswordSignIn language={language} disabled={busy} onBusyChange={setBusy}/>}
+  {(free||!session||verify)&&<GoogleSignInButton language={language} disabled={busy} onBusyChange={setBusy}/>}
+  {(free||!session||verify)&&<PasswordSignIn language={language} disabled={busy} onBusyChange={setBusy}/>}
   </div>
-  <details className="trial-access-help"><summary>{t('Sobre tu acceso y la prueba gratuita','About your access and free trial')}</summary>
+  {!free&&<details className="trial-access-help"><summary>{t('Sobre tu acceso y la prueba gratuita','About your access and free trial')}</summary>
   <p className="text-sm! leading-relaxed! ">{t('Este dispositivo recordará tu acceso para que no tengas que escribir el correo cada vez. Si cierras sesión, borras los datos del navegador o cambias de dispositivo, tendrás que entrar otra vez. Esto no reinicia la prueba gratuita.','This device remembers your access so you do not need to enter your email every time. Signing out, clearing browser data or switching devices requires signing in again. This does not restart your free trial.')}</p>
-  </details>
+  </details>}
   {!session&&email&&email===lastAccountEmail()&&<button type="button" onClick={()=>{clearCheckoutIntent();rememberAccountEmail('');setEmail('');setVerify(false);setSelectedPlan(null);setMessage('');document.getElementById('email-trial-email')?.focus();}} className={`min-h-11! rounded-xl! trial-text-action bg-transparent! px-2!  underline! ${focus}`}>{t('Usar otra cuenta','Use another account')}</button>}
   {signInError&&<p role="alert" className="rounded-xl! bg-amber-50! p-4! text-amber-950!">{t('El enlace de acceso venció o no es válido. Solicita uno nuevo y abre únicamente el correo más reciente.','The sign-in link expired or is invalid. Request a new link and open only the latest email.')}</p>}
   {billingReference&&<p className="text-sm! ">{t('Referencia para soporte: ','Support reference: ')}<code>{billingReference}</code></p>}
-  <p className="text-sm! leading-relaxed! ">{t('Después de la prueba necesitas una suscripción activa para continuar con entrevistas e IA. El estudio gratuito sigue disponible. No hay cobros automáticos al registrar tu correo.','After the trial, an active subscription is needed to continue interviews and AI. Free study remains available. Entering your email never creates automatic charges.')}</p>
+  <p className="text-sm! leading-relaxed! ">{free?t(`El estudio sigue disponible sin cuenta ni límite. Con tu cuenta puedes usar hasta ${webFreeAccess.dailyActions} acciones de IA por día.`,`Study without an account or limit. Your account includes up to ${webFreeAccess.dailyActions} AI actions per day.`):t('Después de la prueba necesitas una suscripción activa para continuar con entrevistas e IA. El estudio gratuito sigue disponible. No hay cobros automáticos al registrar tu correo.','After the trial, an active subscription is needed to continue interviews and AI. Free study remains available. Entering your email never creates automatic charges.')}</p>
 
   </div>
   {webBillingEnabled&&usage?.tier!=='pro'&&<section className="trial-plans" aria-labelledby="trial-plans-title">

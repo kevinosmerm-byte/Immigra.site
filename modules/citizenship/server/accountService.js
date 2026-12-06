@@ -1,3 +1,4 @@
+import {requestWebFreeConfig} from './webFreePractice.js';
 import {createAiReportStore} from './aiReportService.js';
 import {createPersistentSessionService,WEB_SESSION_TOKEN} from "./persistentSessionService.js";
 import {createEmailTrialService,EMAIL_TRIAL_TOKEN} from "./emailTrialService.js";
@@ -33,7 +34,7 @@ export function clearEmailTrialSession(res){emailTrials?.clear(res);}
 export function requireVerifiedAccount(req,res,next){if(req.account?.emailTrial)return res.status(401).json({error:'Verify your email before managing private account data or subscriptions.',code:'verification_required'});next();}
 async function authenticateRequest(req,res){
  const token=bearerToken(req);
- if(token===WEB_SESSION_TOKEN){const session=await restoreWebSession(req,res);return session?{data:{user:session.user},error:null}:{data:null,error:Error("Invalid session")};}
+ if(token===WEB_SESSION_TOKEN){const session=await restoreWebSession(req,res);return session?{data:{user:session.user},error:null,emailVerified:true}:{data:null,error:Error("Invalid session")};}
  if(token===EMAIL_TRIAL_TOKEN||token.startsWith(EMAIL_TRIAL_TOKEN+'.')){const user=await emailTrials?.user(req);return user?{data:{user},error:null,emailTrial:true}:{data:null,error:Error('Invalid trial session')};}
  return supabase.auth.getUser(token);
 }
@@ -96,6 +97,23 @@ export async function getPracticeAccess(userId) {
   return data;
 }
 
+function webFreeAccess(access, req) {
+  const config=req?requestWebFreeConfig(req):null;
+  if(!config||access?.policyVersion!==TRIAL_POLICY_VERSION||access.status==='subscribed')return access;
+  return {policyVersion:TRIAL_POLICY_VERSION,allowed:true,tier:'free',status:'web_free',dailyActions:config.daily,unlimited:false,
+    requiresAccount:true,trialEndsAt:null,accessEndsAt:null};
+}
+
+export async function getClientPracticeAccess(userId,req){
+  return webFreeAccess(await getPracticeAccess(userId),req);
+}
+
+export async function reserveWebFreeAiAction(userId,config){
+  const {data,error}=await supabase.rpc('reserve_web_free_ai_action',{p_user_id:userId,p_daily:config.daily,p_global:config.globalDaily});
+  throwDatabaseError(error,'Unable to reserve free web AI action.');
+  return data;
+}
+
 export async function isPracticePolicyReady() {
   if (!supabase) return false;
   try { return (await getPracticeAccess(null))?.policyVersion === TRIAL_POLICY_VERSION; }
@@ -125,12 +143,12 @@ export async function requireAccount(req, res, next) {
     return res.status(401).json({ error: "Sign in is required.", code: "authentication_required" });
   }
 
-  const { data, error, emailTrial } = await authenticateRequest(req,res);
+  const { data, error, emailTrial, emailVerified } = await authenticateRequest(req,res);
   if (error || !data?.user?.id) {
     return res.status(401).json({ error: "Your session is invalid or expired.", code: "invalid_session" });
   }
 
-  req.account = { userId: data.user.id, email: data.user.email || "", emailTrial: emailTrial===true };
+  req.account = { userId: data.user.id, email: data.user.email || "", emailTrial: emailTrial===true, emailVerified: emailVerified===true||Boolean(data.user.email_confirmed_at) };
   next();
 }
 
@@ -165,14 +183,14 @@ export async function attachOptionalAiSession(req, res, next) {
     return res.status(401).json({ error: "Sign in is required for this AI session.", code: "authentication_required" });
   }
 
-  const { data: authData, error: authError } = await authenticateRequest(req,res);
+  const { data: authData, error: authError, emailTrial, emailVerified } = await authenticateRequest(req,res);
   if (authError || !authData?.user?.id) {
     return res.status(401).json({ error: "Your session is invalid or expired.", code: "invalid_session" });
   }
 
   const { data: aiSession, error } = await supabase
     .from("ai_sessions")
-    .select("id, feature, status, source")
+    .select("id, feature, status, source, started_at")
     .eq("id", sessionId)
     .eq("user_id", authData.user.id)
     .maybeSingle();
@@ -185,8 +203,12 @@ export async function attachOptionalAiSession(req, res, next) {
     return res.status(403).json({ error: "The AI session does not match this feature.", code: "ai_session_feature_mismatch" });
   }
 
+  if(requestWebFreeConfig(req)&&(emailTrial||!(emailVerified===true||authData.user.email_confirmed_at)))return res.status(403).json({code:"verification_required"});
   let access;
-  try { access = await getPracticeAccess(authData.user.id); }
+  try {
+    access = await getClientPracticeAccess(authData.user.id,req);
+    if(aiSession.source==='web_free'&&(!requestWebFreeConfig(req)||!(Date.parse(aiSession.started_at)>Date.now()-86400000)))return res.status(403).json({code:'inactive_ai_session'});
+  }
   catch { return res.status(503).json({ error: "Practice access could not be verified.", code: "access_check_unavailable" }); }
   if (!isVerifiedPracticeAccess(access)) return res.status(403).json({ error: "Your trial has ended. A subscription is required.", code: "trial_expired" });
 
@@ -202,11 +224,12 @@ function throwDatabaseError(error, fallback) {
   throw wrapped;
 }
 
-export async function getUsageSnapshot(userId) {
+export async function getUsageSnapshot(userId,req) {
   const { data, error } = await supabase.rpc("get_ai_usage_snapshot", { p_user_id: userId });
   throwDatabaseError(error, "Unable to read AI usage.");
   if (data?.access?.policyVersion !== TRIAL_POLICY_VERSION) throw new Error("The seven-day access policy is not installed.");
-  return data;
+  const access=webFreeAccess(data.access,req);
+  return {...data,access,tier:access.tier};
 }
 
 export async function exportAccountData(userId) {
@@ -270,10 +293,11 @@ export async function consumeDistributedRateLimit({ bucket, subjectHash, limit, 
   return data;
 }
 
-export async function startAiSession({ userId, feature, idempotencyKey }) {
+export async function startAiSession({ userId, feature, idempotencyKey, req }) {
+  if(req&&requestWebFreeConfig(req)&&(req.account?.emailTrial||req.account?.emailVerified===false))return {allowed:false,reason:"verification_required",canUpgrade:false};
   if (!await isAiFeatureEnabled(feature)) return { allowed: false, reason: "feature_unavailable" };
   await reconcileStaleAiSessions(userId);
-  const { data, error } = await supabase.rpc("start_ai_session", {
+  const { data, error } = await supabase.rpc(req&&requestWebFreeConfig(req)?"start_web_free_ai_session":"start_ai_session", {
     p_user_id: userId,
     p_feature: feature,
     p_idempotency_key: idempotencyKey,

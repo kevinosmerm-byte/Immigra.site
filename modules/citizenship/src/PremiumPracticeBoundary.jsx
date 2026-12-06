@@ -3,7 +3,7 @@ import { usePromotionAccess } from "./promotionAccessContext.js";
 import { useAccount } from './accountContext.js';
 export function PremiumPracticeBoundary({ feature, language, onBack, children }) {
   const { requestAiSession, activeAccess, loading } = usePromotionAccess();
-  const {session} = useAccount();
+  const {session,webFreeAccess} = useAccount();
   const requested = useRef(false);
   const mounted = useRef(false);
   const [expired, setExpired] = useState(false);
@@ -34,7 +34,7 @@ export function PremiumPracticeBoundary({ feature, language, onBack, children })
   if (approved) return children;
   return <main className="premium-access-panel">
     <h1 className="">{language === "es" ? "Entrevistas e IA" : "Interviews and AI"}</h1>
-    <p className="">{language === "es" ? "Prueba 2 prácticas sin correo, de hasta 10 minutos cada una. Después ingresa tu correo para comenzar 7 días gratis. Al terminar, PRO cuesta $5.99/mes si decides contratarlo; no hay cobro automático. El estudio básico sigue gratis." : "Try 2 practices without email, up to 10 minutes each. Then register your email to start 7 free days. Afterward, PRO costs $5.99/month if you subscribe; there is no automatic charge. Basic study stays free."}</p>
+    <p className="">{webFreeAccess?(language==="es"?"Prueba sin correo o inicia sesión para usar la IA gratis, sin vencimiento y con un límite diario.":"Try without email or sign in for free AI practice without an expiration date, within a daily limit."):language === "es" ? "Prueba 2 prácticas sin correo, de hasta 10 minutos cada una. Después ingresa tu correo para comenzar 7 días gratis. Al terminar, PRO cuesta $5.99/mes si decides contratarlo; no hay cobro automático. El estudio básico sigue gratis." : "Try 2 practices without email, up to 10 minutes each. Then register your email to start 7 free days. Afterward, PRO costs $5.99/month if you subscribe; there is no automatic charge. Basic study stays free."}</p>
     <button type="button" disabled={loading} onClick={() => requestAiSession(feature, () => setExpired(false), language)} className="premium-access-primary">{session ? (language === "es" ? "Comprobar acceso" : "Check access") : (language === "es" ? "Probar sin correo" : "Try without email")}</button>
     <button type="button" onClick={onBack} className="">{language === "es" ? "Volver al estudio gratuito" : "Back to free study"}</button>
   </main>;
