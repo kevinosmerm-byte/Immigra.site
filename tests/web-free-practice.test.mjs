@@ -19,6 +19,8 @@ test('web-free access is opt-in, bounded and excludes Capacitor traffic',()=>{
  assert.equal(requestWebFreeConfig(request({'x-immigra-client':'native',origin:'capacitor://localhost'}),env),null);
  assert.deepEqual(requestWebFreeConfig(request({'x-immigra-client':'native',origin:'https://immigra.site'}),env),{daily:20,globalDaily:200});
  assert.equal(webCheckoutPaused(env),true);
+ assert.equal(webCheckoutPaused({IMMIGRA_PAUSE_NEW_WEB_CHECKOUT:'true'}),true);
+ assert.equal(webFreeConfig({IMMIGRA_PAUSE_NEW_WEB_CHECKOUT:'true'}),null);
 });
 test('applies shared quota in free mode, preserves native and paid accounts, and fails closed',async()=>{
  let consumed=[],went=0;
@@ -35,6 +37,12 @@ test('applies shared quota in free mode, preserves native and paid accounts, and
  assert.deepEqual(consumed,[['account-1',20],[null,20]]);assert.equal(went,3);
  const unavailable=response();await createWebFreeActionGate({env,getAccess:async()=>({status:'web_free'}),reserve:async()=>{throw Error();}})(request(),unavailable,next);
  assert.equal(unavailable.statusCode,503);assert.equal(went,3);
+});
+test('pausing only new checkout does not block existing AI or consume free-mode quota',async()=>{
+ let called=0;
+ const gate=createWebFreeActionGate({env:{IMMIGRA_PAUSE_NEW_WEB_CHECKOUT:'true'},getAccess:async()=>{throw Error('unexpected');},reserve:async()=>{throw Error('unexpected');}});
+ const res=response();await gate(request(),res,()=>called++);
+ assert.equal(called,1);assert.equal(res.statusCode,200);
 });
 test('billing pause blocks new purchases and plan switches, not management or purchase reconciliation',async t=>{
  let newCharges=0,returns=0;

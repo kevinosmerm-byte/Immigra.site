@@ -16,13 +16,14 @@ function isWebRequest(req) {
 
 export function requestWebFreeConfig(req,env=process.env){return isWebRequest(req)?webFreeConfig(env):null;}
 
-export const webCheckoutPaused=(env=process.env)=>env.IMMIGRA_OPEN_WEB_FREE==='true';
+// An optional first step drains already-open checkout links without opening the free AI tier.
+export const webCheckoutPaused=(env=process.env)=>env.IMMIGRA_OPEN_WEB_FREE==='true'||env.IMMIGRA_PAUSE_NEW_WEB_CHECKOUT==='true';
 
 // Fixed UTC quota; account/global reservations are atomic and shared across instances.
 export function createWebFreeActionGate({getAccess,reserve,env=process.env}){
  return async(req,res,next)=>{
   if(!requestWebFreeConfig(req,env)){
-   if(isWebRequest(req)&&webCheckoutPaused(env)&&!webFreeConfig(env))return res.status(503).json({error:'QUOTA_UNAVAILABLE'});
+   if(isWebRequest(req)&&env.IMMIGRA_OPEN_WEB_FREE==='true'&&!webFreeConfig(env))return res.status(503).json({error:'QUOTA_UNAVAILABLE'});
    return next();
   }
   if(req.account.emailTrial||req.account.emailVerified===false)return res.status(403).json({error:'AUTHENTICATION_REQUIRED',code:'verification_required'});
