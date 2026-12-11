@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {freeStudyRoutes} from '../src/home-study.mjs';
+import {freeStudyRoutes,homeStudyEntryRoutes} from '../src/home-study.mjs';
 import {residencyStudyRoute} from '../modules/residency/src/study-route.mjs';
 import {moduleFromHash} from '../shared/navigation/routes.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -16,7 +16,15 @@ test('free hero leads to module choices and their introductory lessons',()=>{
  assert.doesNotMatch(home,/InterviewPreview|ih-features|ih-highlights|setTimeout|setInterval|useReducer/);
  assert.match(home,/Prepárate para/);assert.match(home,/your interview/);
  assert.match(home,/AI interviews have separate access requirements/);
- assert.match(home,/aria-label=\{resumeAction\|\|`\$\{t\('Aprender sobre','Learn about'\)\} \$\{choice.title\}`\}/);
+ assert.match(home,/Abrir módulo de ciudadanía/);
+});
+test('citizenship homepage card always opens the full module rather than preview or starter route',()=>{
+ assert.equal(homeStudyEntryRoutes.citizenship,'citizenship');
+ const home=read('src/ImmigraHome.jsx');
+ assert.ok(home.includes("const opensDashboard=choice.id==='citizenship'"));
+ assert.ok(home.includes('if(opensDashboard){rememberHomeCategory(choice.id);onNavigate(homeStudyEntryRoutes.citizenship);}else{chooseCategory(choice.id);}'));
+ assert.doesNotMatch(home,/resumeAction|studyRoute|starterNextStep/);
+ assert.match(home,/Entrar a Ciudadanía/);
 });
 test('free study entry does not start recording, AI evaluation or bypass consent',()=>{
  const home=read('src/ImmigraHome.jsx');
