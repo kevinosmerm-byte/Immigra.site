@@ -5,26 +5,27 @@ import {freeStudyRoutes,homeStudyEntryRoutes} from '../src/home-study.mjs';
 import {residencyStudyRoute} from '../modules/residency/src/study-route.mjs';
 import {moduleFromHash} from '../shared/navigation/routes.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('free hero leads to module choices and their introductory lessons',()=>{
+test('free hero leads to module choices and their full dashboards',()=>{
  assert.deepEqual(freeStudyRoutes,{citizenship:'citizenship/civics',asylum:'asylum/full-bank',residency:'residency/study'});
  for(const [module,path] of Object.entries(freeStudyRoutes))assert.equal(moduleFromHash('#/'+path),module);
  const home=read('src/ImmigraHome.jsx');
- assert.match(home,/chooseCategory\(choice.id\)/);
+ assert.match(home,/openModule\(choice.id\)/);
  assert.match(home,/onClick=\{\(\)=>focusHomeSection\('ih-study'\)\}/);
  assert.match(home,/category=\{selectedCategory\}/);
- assert.equal((home.match(/chooseCategory\(choice.id\)/g)||[]).length,1,'one learning action per card');
+ assert.equal((home.match(/openModule\(choice.id\)/g)||[]).length,1,'one learning action per card');
  assert.doesNotMatch(home,/InterviewPreview|ih-features|ih-highlights|setTimeout|setInterval|useReducer/);
  assert.match(home,/Prepárate para/);assert.match(home,/your interview/);
  assert.match(home,/AI interviews have separate access requirements/);
- assert.match(home,/Abrir módulo de ciudadanía/);
+ assert.match(home,/Entrar a/);
 });
-test('citizenship homepage card always opens the full module rather than preview or starter route',()=>{
- assert.equal(homeStudyEntryRoutes.citizenship,'citizenship');
+test('all homepage cards enter their full modules rather than the hero preview or starter',()=>{
+ assert.deepEqual(homeStudyEntryRoutes,{citizenship:'citizenship',asylum:'asylum/practice',residency:'residency'});
  const home=read('src/ImmigraHome.jsx');
- assert.ok(home.includes("const opensDashboard=choice.id==='citizenship'"));
- assert.ok(home.includes('if(opensDashboard){rememberHomeCategory(choice.id);onNavigate(homeStudyEntryRoutes.citizenship);}else{chooseCategory(choice.id);}'));
- assert.doesNotMatch(home,/resumeAction|studyRoute|starterNextStep/);
- assert.match(home,/Entrar a Ciudadanía/);
+ for(const [module,path] of Object.entries(homeStudyEntryRoutes)) assert.equal(moduleFromHash('#/'+path),module);
+ assert.ok(home.includes('const openModule=category=>{rememberHomeCategory(category);onNavigate(homeStudyEntryRoutes[category]);};'));
+ assert.ok(home.includes('onClick={()=>openModule(choice.id)}'));
+ assert.doesNotMatch(home,/chooseCategory|resumeAction|studyRoute|starterNextStep|focusHomeSection\('ih-demo'\)/);
+ assert.match(home,/Entrar a/);
 });
 test('free study entry does not start recording, AI evaluation or bypass consent',()=>{
  const home=read('src/ImmigraHome.jsx');
