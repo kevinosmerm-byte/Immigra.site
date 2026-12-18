@@ -12,7 +12,7 @@ try:
  body,headers=check('/');
  for name in ['Content-Security-Policy','X-Content-Type-Options','Referrer-Policy','Permissions-Policy']:
   ok=bool(headers.get(name));checks.append((name,ok));print(name,'PASS' if ok else 'FAIL')
- for path in ['/healthz','/privacy','/terms','/support','/delete-account','/robots.txt','/sitemap.xml','/social/immigra-preview-20261015.png']:check(path)
+ for path in ['/healthz','/privacy','/terms','/support','/delete-account','/robots.txt','/sitemap.xml','/social/immigra-preview-20261205.jpg']:check(path)
  check('/api/account/usage',401)
  if args.billing:
   body,_=check('/api/billing/status');data=json.loads(body);ok=data.get('ready') is True;checks.append(('billing readiness',ok));print('billing readiness','PASS' if ok else data.get('reason','UNVERIFIED'))

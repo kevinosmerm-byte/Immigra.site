@@ -1,6 +1,6 @@
 /* Explicit platform boundary: never apply the website redesign to native apps. */
 html[data-experience="web"] body{background:#edf5ff!important;color:#18263b;isolation:isolate}
-html[data-experience="web"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#edf5ff url('/media/web-background.png') center center/cover no-repeat}
+html[data-experience="web"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#edf5ff url('/media/web-background-v2.webp') center center/cover no-repeat}
 html[data-experience="web"] #root,html[data-experience="web"] #main{background:transparent!important}
 html[data-experience="web"] .citizenship-surface,html[data-experience="web"] .asylum-surface,html[data-experience="web"] .residency,html[data-experience="web"] .citizenship-surface .home-screen,html[data-experience="web"] .citizenship-surface .practice-screen{background:transparent!important}
 html[data-experience="web"] .immigra-home::before,html[data-experience="web"] .immigra-home::after{display:none}
