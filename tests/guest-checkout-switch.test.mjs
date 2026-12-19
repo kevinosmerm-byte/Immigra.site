@@ -165,7 +165,7 @@ test('successor fresh retrieval with a different ID fails without rotating proof
 
 test('HTTP switch requires explicit confirmation and guest proof; native/auth requests cannot expire anything',async t=>{
  const f=fixture(),old=await f.setup(),app=express();let ready=true;
- app.use(express.json());app.use('/billing',createBillingRouter({guest:f.service,policyReady:async()=>ready}));
+ app.use(express.json());app.use('/billing',createBillingRouter({checkoutPaused:()=>false,guest:f.service,policyReady:async()=>ready}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  t.after(()=>{server.closeAllConnections();server.close();});
  const post=(body,headers={})=>fetch('http://127.0.0.1:'+server.address().port+'/billing/guest-switch-checkout',{method:'POST',headers:{'Content-Type':'application/json',Cookie:f.req.headers.cookie,...headers},body:JSON.stringify(body)});

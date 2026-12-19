@@ -5,7 +5,7 @@ import {createBillingRouter} from '../modules/citizenship/server/billingRoutes.j
 
 test('email-only device access can buy its own subscription while private billing still requires verification',async t=>{
  const calls=[];let policy=true;
- const app=express();app.use(express.json());app.use('/billing',createBillingRouter({
+ const app=express();app.use(express.json());app.use('/billing',createBillingRouter({checkoutPaused:()=>false,
   authenticate:(req,res,next)=>{const token=req.get('authorization');if(!['Bearer trial','Bearer verified'].includes(token))return res.sendStatus(401);req.account={userId:'server-owner',email:'owner@example.test',emailTrial:token==='Bearer trial'};next();},
   verifyAccount:(req,res,next)=>req.account.emailTrial?res.status(401).json({code:'verification_required'}):next(),
   policyReady:async()=>policy,

@@ -107,6 +107,9 @@ test('actual web session and HTTP routes permit 20 free actions and reject actio
   assert.match(signedCookie,/HttpOnly/);assert.match(signedCookie,/Secure/);
   const headers={cookie:signedCookie.split(';')[0],authorization:'Bearer '+session.access_token};
   assert.equal((await fetch(base+'/api/account/usage',{headers})).status,200);
+  const checkout=await post('/api/billing/checkout-session',{interval:'monthly'},headers);
+  assert.equal(checkout.status,409);
+  assert.equal((await checkout.json()).code,'web_free_access');
   const start=await post('/api/account/sessions',{feature:'speaking',idempotencyKey:'staging-rollout-reading'},headers);
   assert.equal(start.status,201,await start.clone().text());
   const {access,sessionId}=await start.json();

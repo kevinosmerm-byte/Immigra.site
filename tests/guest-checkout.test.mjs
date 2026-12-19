@@ -62,7 +62,7 @@ test('canceled subscriptions and another active subscription cannot be overwritt
 });
 test('guest billing routes accept only plans, retain private authentication and block native checkout',async t=>{
  const calls=[],app=express();let policy=true;
- app.use(express.json());app.use('/billing',createBillingRouter({policyReady:async()=>policy,authenticate:(req,res,next)=>{if(req.get('authorization')!=='Bearer owner')return res.sendStatus(401);req.account={userId,email:paidEmail};next();},guest:{start:async(req,res,interval)=>{calls.push(interval);return {url:'https://checkout.stripe.com/test'};},complete:async(req,res,id)=>({pending:!req.account,claimed:Boolean(req.account),checkoutId:id})}}));
+ app.use(express.json());app.use('/billing',createBillingRouter({checkoutPaused:()=>false,policyReady:async()=>policy,authenticate:(req,res,next)=>{if(req.get('authorization')!=='Bearer owner')return res.sendStatus(401);req.account={userId,email:paidEmail};next();},guest:{start:async(req,res,interval)=>{calls.push(interval);return {url:'https://checkout.stripe.com/test'};},complete:async(req,res,id)=>({pending:!req.account,claimed:Boolean(req.account),checkoutId:id})}}));
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));t.after(()=>{server.closeAllConnections();server.close();});
  const post=(path,body={},headers={})=>fetch(`http://127.0.0.1:${server.address().port}/billing/${path}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
  assert.equal((await post('guest-checkout-session',{interval:'annual',email:'ignored',price:'ignored',userId:'ignored'})).status,201);assert.deepEqual(calls,['annual']);

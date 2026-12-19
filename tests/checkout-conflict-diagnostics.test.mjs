@@ -23,7 +23,7 @@ test('guest and signed plan conflicts remain blocked but explain how to resume t
   create:async()=>{created.signed++;signedSession={id:'cs_test_ConflictSigned123',url:'https://checkout.stripe.com/fixture-signed',status:'open'};return signedSession;},
   retrieve:async()=>structuredClone(signedSession)
  });
- const app=express();app.use(express.json());app.use('/billing',createBillingRouter({
+ const app=express();app.use(express.json());app.use('/billing',createBillingRouter({checkoutPaused:()=>false,
   guest,checkout,policyReady:async()=>true,
   authenticate:(req,res,next)=>{if(req.get('authorization')!=='Bearer synthetic-owner')return res.sendStatus(401);req.account={userId:'synthetic-owner',email:'owner@example.test'};next();}
  }));
