@@ -109,6 +109,7 @@ export function AccountProvider({ children }) {
   const [promotionAccess, setPromotionAccess] = useState(false);
   const [aiFeatureAvailability, setAiFeatureAvailability] = useState({});
   const [billing, setBilling] = useState({ enabled: false });
+  const [webFreeAccess,setWebFreeAccess]=useState(null);
 
   useEffect(()=>{
     let active=true;
@@ -141,6 +142,7 @@ export function AccountProvider({ children }) {
         if (!active) return;
         setPromotionAccess(config?.promotionAccess !== false);
         setAiFeatureAvailability(config?.aiFeatures && typeof config.aiFeatures === "object" ? config.aiFeatures : {});
+        setWebFreeAccess(!Capacitor.isNativePlatform()&&Number.isInteger(config?.webFreeAccess?.dailyActions)&&config.webFreeAccess.dailyActions>0?config.webFreeAccess:null);
         setBilling(config?.billing && typeof config.billing === "object" ? config.billing : { enabled: false });
         if (!client) setClient(createAccountClient(config?.url, config?.publishableKey));
         if (!client && !config?.configured) setLoading(false);
@@ -254,7 +256,7 @@ export function AccountProvider({ children }) {
       const access = await registerEmailAccess(email);
       setGuestSession(access);
       return access;
-    }, usage, promotionAccess, aiFeatureAvailability, billing, signInError,
+    }, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, signInError,
     signInWithGoogle:()=>startGoogleOAuth({client,...accountConfigurations.get(client),native:Capacitor.isNativePlatform()}),
     signInWithPassword:async(email,password)=>{
       if(!client||TEMPORARY_PUBLIC_INTERVIEWS)throw new Error('Account access unavailable');
@@ -339,6 +341,7 @@ export function AccountProvider({ children }) {
       return true;
     },
     openCheckout: async (interval) => {
+      if (webFreeAccess) throw Object.assign(new Error("Web access is free."),{code:"web_free_access"});
       if (Capacitor.isNativePlatform()) throw Object.assign(new Error("Web checkout is unavailable in native apps."), { code: "checkout_unavailable" });
       if (!["monthly", "annual"].includes(interval)) throw Object.assign(new Error("Choose a plan."), { code: "invalid_billing_interval" });
       const checkoutSession = session?.access_token ? session : null;
@@ -401,7 +404,7 @@ export function AccountProvider({ children }) {
       window.location.assign(result.url);
       return true;
     },
-  }), [client, session, verifiedSession, loading, restoringDevice, sessionRecoveryError, usage, promotionAccess, aiFeatureAvailability, billing, signInError, authCallback]);
+  }), [client, session, verifiedSession, loading, restoringDevice, sessionRecoveryError, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, signInError, authCallback]);
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
@@ -423,7 +426,7 @@ export function AccountButton({ language = "en", onClick }) {
 
 export function AccountSheet({ language = "en", onClose, embedded = false }) {
   const modalRef = useModalFocus(!embedded, onClose);
-  const { configured, session, loading, usage, billing, promotionAccess, startEmailTrial, sendMagicLink, signOut, exportAccountData, deleteAccount, openCheckout, switchGuestCheckout, openBillingPortal, signInError, refreshUsage } = useAccount();
+  const { configured, session, loading, usage, billing, webFreeAccess, promotionAccess, startEmailTrial, sendMagicLink, signOut, exportAccountData, deleteAccount, openCheckout, switchGuestCheckout, openBillingPortal, signInError, refreshUsage } = useAccount();
   const copy = COPY[language === "es" ? "es" : "en"];
   const [email, setEmail] = useState(lastAccountEmail);
   const [logoutError,setLogoutError]=useState(false),[loggingOut,setLoggingOut]=useState(false);
@@ -509,21 +512,21 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
     return embedded?returning:createPortal(returning,document.body);
   }
   if(configured&&!loading&&(!session||session.isEmailTrial)){
-    const trial=<EmailTrialAccount signInError={signInError} language={language} session={session} usage={usage} billing={billing} webBillingEnabled={webBillingEnabled} openCheckout={openCheckout} switchGuestCheckout={switchGuestCheckout} startEmailTrial={startEmailTrial} sendMagicLink={sendMagicLink} signOut={signOut} onContinue={()=>{onClose?.();if(embedded)window.location.hash='/';}} modalRef={modalRef} embedded={embedded} onClose={onClose}/>;
+    const trial=<EmailTrialAccount webFreeAccess={webFreeAccess} signInError={signInError} language={language} session={session} usage={usage} billing={billing} webBillingEnabled={webBillingEnabled} openCheckout={openCheckout} switchGuestCheckout={switchGuestCheckout} startEmailTrial={startEmailTrial} sendMagicLink={sendMagicLink} signOut={signOut} onContinue={()=>{onClose?.();if(embedded)window.location.hash='/';}} modalRef={modalRef} embedded={embedded} onClose={onClose}/>;
     return embedded?trial:createPortal(trial,document.body);
   }
   const content = (
     <div className={embedded ? "account-page" : "account-backdrop citizenship-surface"} role="presentation" onClick={(event) => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
       <section ref={modalRef} className="account-sheet" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="account-title">
         {!embedded&&<button className="account-close" onClick={onClose} type="button" aria-label={copy.close}>×</button>}
-        <div className="liquid-page-heading"><span className="text-slate-600!">{language==='es'?'TU CUENTA':'YOUR ACCOUNT'}</span><h1 id="account-title" className="text-slate-950!">{language==='es'?'Tu cuenta de Immigra':'Your Immigra account'}</h1><p className="text-slate-700!">{TEMPORARY_PUBLIC_INTERVIEWS&&!session?(language==='es'?'Las entrevistas están abiertas temporalmente para pruebas.':'Interviews are temporarily open for testing.'):(language==='es'?'Gestiona tu suscripción, revisa tus límites y administra tu cuenta.':'Manage your subscription, review your limits and manage your account.')}</p></div>
+        <div className="liquid-page-heading"><span className="text-slate-600!">{language==='es'?'TU CUENTA':'YOUR ACCOUNT'}</span><h1 id="account-title" className="text-slate-950!">{language==='es'?'Tu cuenta de Immigra':'Your Immigra account'}</h1><p className="text-slate-700!">{webFreeAccess?(language==='es'?'El acceso web es gratuito y no vence.':'Web access is free and does not expire.'):TEMPORARY_PUBLIC_INTERVIEWS&&!session?(language==='es'?'Las entrevistas están abiertas temporalmente para pruebas.':'Interviews are temporarily open for testing.'):(language==='es'?'Gestiona tu suscripción, revisa tus límites y administra tu cuenta.':'Manage your subscription, review your limits and manage your account.')}</p></div>
         {pendingGuestCheckout()&&<button type="button" className="min-h-12! rounded-xl! bg-blue-100! px-5! py-3! text-blue-950!" onClick={()=>resumeGuestCheckout()}>{language==='es'?'Ya inicié una compra · comprobar pago':'I started a purchase · check payment'}</button>}
         {signInError&&!session&&!status&&<p role="alert">{language==='es'?'El enlace de acceso no es válido o ha caducado. Solicita uno nuevo y abre únicamente el correo más reciente.':'The sign-in link is invalid or expired. Request a new link and open only the latest email.'}</p>}
         {TEMPORARY_PUBLIC_INTERVIEWS&&!session ? null : !configured ? <div className="account-message">{copy.unavailable}</div> : loading ? <div className="account-loading" role="status">{language==='es'?'Recuperando tu sesión…':'Restoring your session…'}</div> : session ? (
           <>
             <GlassCard className="account-overview"><span className="glass-icon" aria-hidden="true"><GlassIcon name="◎"/></span><div className="account-identity"><span>{copy.signedIn}</span><strong>{session.user.email}</strong></div>
-            <div className="account-access"><span>{copy.usage}</span><strong>{usage?.tier === "pro" ? "PRO" : copy.free}</strong><small>{usage?.access?.status==="trial_active"?(language==="es"?"Prueba activa · sin cuota personal":"Trial active · no personal quota"):usage?.access?.status==="trial_expired"?(language==="es"?"Prueba finalizada":"Trial ended"):copy.optional}</small></div>
-            {usage?.access?.trialEndsAt && <p>{language==="es"?"Fin de la prueba: ":"Trial ends: "}{new Date(usage.access.trialEndsAt).toLocaleString(language==="es"?"es-US":"en-US")}</p>}
+            <div className="account-access"><span>{copy.usage}</span><strong>{usage?.tier === "pro" ? "PRO" : copy.free}</strong><small>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Acceso web gratis · sin vencimiento":"Free web access · no expiration"):usage?.access?.status==="trial_active"?(language==="es"?"Prueba activa · sin cuota personal":"Trial active · no personal quota"):usage?.access?.status==="trial_expired"?(language==="es"?"Prueba finalizada":"Trial ended"):copy.optional}</small></div>
+            {!webFreeAccess&&usage?.access?.trialEndsAt && <p>{language==="es"?"Fin de la prueba: ":"Trial ends: "}{new Date(usage.access.trialEndsAt).toLocaleString(language==="es"?"es-US":"en-US")}</p>}
             {usage?.metering?.total && (
               <p className="account-metering-note">
                 <strong>{Number(usage.metering.total.requests) || 0}</strong> {copy.requests}
@@ -531,7 +534,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
             )}
             </GlassCard>
             {usageFeatures.length > 0 && (
-              <GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
+              <GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={webFreeAccess?(language==='es'?`Hasta ${webFreeAccess.dailyActions} acciones de IA por día para cuentas gratuitas.`:`Up to ${webFreeAccess.dailyActions} AI actions per day for free accounts.`):language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
                 <span className="account-usage-title">{copy.usageTitle}</span>
                 {usageFeatures.map(([feature, item]) => {
                   const pro=usage?.tier==="pro";
@@ -540,7 +543,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
                   return (
                     <GlassCard className="account-usage-row" key={feature}><span className="glass-icon" aria-hidden="true"><GlassIcon name={({writing:"✎",speaking:"♬",realInterview:"◎",classicInterview:"▤"})[feature]}/></span>
                       <span>{FEATURE_LABELS[language === "es" ? "es" : "en"][feature] || feature}</span>
-                      <strong>{usage?.access?.allowed ? (language==="es"?"Sin cuotas personales":"No personal quota") : (language==="es"?"Requiere acceso":"Access required")}</strong>
+                      <strong>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Límite diario compartido":"Shared daily limit"):usage?.access?.allowed ? (language==="es"?"Sin cuotas personales":"No personal quota") : (language==="es"?"Requiere acceso":"Access required")}</strong>
                     </GlassCard>
                   );
                 })}
@@ -555,7 +558,11 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
             {status && <p className={`account-status ${status}`}>{status === "sent" ? copy.sent : copy.error}</p>}
           </form>
         )}
-        {(!TEMPORARY_PUBLIC_INTERVIEWS||session)?<GlassSection className="account-pricing" icon="♔" title="Plan PRO" description={language==='es'?'Descubre las herramientas y beneficios de Immigra PRO.':'Explore Immigra PRO tools and benefits.'}>
+        {webFreeAccess ? <GlassSection className="account-pricing" icon="◎" title={language==='es'?'Acceso web gratuito':'Free web access'} description={language==='es'?'El estudio no tiene límite. La IA tiene un máximo diario y no requiere tarjeta.':'Study without limits. AI use has a daily limit and requires no card.'}>
+          {usage?.tier==="pro"&&<p>{language==='es'?'El acceso gratuito no cancela suscripciones existentes. Revisa la renovación donde contrataste tu plan.':'Free web access does not cancel existing subscriptions. Check renewal settings with your original provider.'}</p>}
+          {usage?.tier==="pro"&&billing?.portalAvailable&&<button className="account-billing-manage" type="button" onClick={()=>startBillingAction("portal")} disabled={Boolean(billingAction)}>{copy.manageSubscription}</button>}
+          {billingError&&<p role="alert">{billingErrorMessage(billingError,language)}</p>}
+        </GlassSection>:(!TEMPORARY_PUBLIC_INTERVIEWS||session)?<GlassSection className="account-pricing" icon="♔" title="Plan PRO" description={language==='es'?'Descubre las herramientas y beneficios de Immigra PRO.':'Explore Immigra PRO tools and benefits.'}>
           <h2>{language === "es" ? "Qué incluye PRO" : "What PRO includes"}</h2>
           <ul className="pro-plan-benefits">
             <li>{language === "es" ? "Entrevistas y conversaciones con Sahara, Kevin y William" : "Interviews and conversations with Sahara, Kevin and William"}</li>

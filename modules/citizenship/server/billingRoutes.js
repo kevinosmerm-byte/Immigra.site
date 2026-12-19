@@ -1,3 +1,4 @@
+import {webCheckoutPaused} from './webFreePractice.js';
 import {guestCheckout} from './guestCheckout.js';
 import {paymentMeasurement} from './paymentMeasurement.js';
 import {getBillingReadiness} from "./billingReadiness.js";
@@ -6,9 +7,9 @@ import { Router } from "express";
 import { requireAccount, requireVerifiedAccount, isPracticePolicyReady, recordProductEvent } from "./accountService.js";
 import { createCheckoutSession, createPortalSession } from "./stripeBilling.js";
 
-export function createBillingRouter({ authenticate = requireAccount, verifyAccount = requireVerifiedAccount, policyReady = isPracticePolicyReady, checkout = createCheckoutSession, portal = createPortalSession, readiness = getBillingReadiness, guest = guestCheckout } = {}) {
+export function createBillingRouter({ authenticate = requireAccount, verifyAccount = requireVerifiedAccount, policyReady = isPracticePolicyReady, checkout = createCheckoutSession, portal = createPortalSession, readiness = getBillingReadiness, guest = guestCheckout, checkoutPaused=webCheckoutPaused } = {}) {
 const router = Router();
-router.get("/status",async(_req,res)=>{res.set("Cache-Control","no-store");try{res.json(await readiness());}catch{res.status(503).json({enabled:false,ready:false,reason:"checkout_unavailable"});}});
+router.get("/status",async(_req,res)=>{res.set("Cache-Control","no-store");try{res.json(checkoutPaused()?{enabled:false,ready:false,reason:'web_free_access'}:await readiness());}catch{res.status(503).json({enabled:false,ready:false,reason:"checkout_unavailable"});}});
 const native=req=>req.get('x-immigra-client')==='native'||['capacitor://localhost','https://localhost','http://localhost'].includes(req.get('origin'));
 router.get('/measurement-receipt',(req,res)=>{
  res.set('Cache-Control','no-store');
@@ -16,6 +17,7 @@ router.get('/measurement-receipt',(req,res)=>{
  return res.json({receipt:paymentMeasurement.read(req)});
 });
 router.post('/guest-checkout-session',async(req,res)=>{
+ if(checkoutPaused()){res.set('Cache-Control','no-store');return res.status(409).json({code:'web_free_access'});}
  res.set('Cache-Control','no-store');
  if(native(req))return res.status(403).json({code:'native_checkout_unavailable'});
  if(!['monthly','annual'].includes(req.body?.interval))return res.status(400).json({code:'invalid_billing_interval'});
@@ -26,6 +28,7 @@ router.post('/guest-checkout-session',async(req,res)=>{
 });
 // Guest-only explicit confirmation; never expire a checkout on ordinary selection.
 router.post('/guest-switch-checkout',async(req,res)=>{
+ if(checkoutPaused()){res.set('Cache-Control','no-store');return res.status(409).json({code:'web_free_access'});}
  res.set('Cache-Control','no-store');
  if(native(req))return res.status(403).json({code:'native_checkout_unavailable'});
  if(req.get('authorization'))return res.status(403).json({code:'checkout_switch_unavailable'});
@@ -54,6 +57,7 @@ router.post('/measurement-confirmation',async(req,res)=>{
 });
 
 router.post("/checkout-session", async (req, res) => {
+ if(checkoutPaused()){res.set('Cache-Control','no-store');return res.status(409).json({code:'web_free_access'});}
   if (req.get('x-immigra-client') === 'native' || ['capacitor://localhost','https://localhost','http://localhost'].includes(req.get('origin'))) return res.status(403).json({ code: 'native_checkout_unavailable' });
   const interval = req.body?.interval;
   if (!["monthly", "annual"].includes(interval)) {

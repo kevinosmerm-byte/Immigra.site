@@ -4,7 +4,11 @@ import {structuredData} from '../shared/seo-pages.mjs';
 import {injectInitialShell} from './initial-shell.mjs';
 const index=await readFile('dist/index.html','utf8');
 const css='/'+index.match(/href="([^"\s]+\.css)"/)[1].replace(/^\.\//,'');
-for(const page of publicPages){await mkdir(`dist/${page[0]}`,{recursive:true});await writeFile(`dist/${page[0]}/index.html`,publicPageHtml(page,css));}
+for(const page of publicPages){
+ for(const [base,webFree] of [['dist',false],['dist/_web-free',true]]){
+  await mkdir(`${base}/${page[0]}`,{recursive:true});await writeFile(`${base}/${page[0]}/index.html`,publicPageHtml(page,css,{webFree}));
+ }
+}
 // The fully styled first paint remains useful without JS, and React replaces
 // it on mount. Guide links remain accessible below the initial viewport.
 await writeFile('dist/index.html',injectInitialShell(index).replace('</head>',structuredData('','IMMIGRA.site | Práctica de entrevistas con IA','es')+'</head>'));

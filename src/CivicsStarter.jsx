@@ -8,12 +8,12 @@ function localDay() { return new Date().toLocaleDateString('en-CA'); }
 function readStorage() { try { return window.localStorage; } catch { return null; } }
 
 export default function CivicsStarter({lang}) {
-  const {session, configured, sendMagicLink, recordAccountEvent} = useAccount();
+  const {session, configured, webFreeAccess, sendMagicLink, recordAccountEvent} = useAccount();
   const user = session && !session.isEmailTrial ? session.user.id : null;
-  return <StarterSession key={user || 'guest'} {...{lang, user, session, configured, sendMagicLink, recordAccountEvent}}/>;
+  return <StarterSession key={user || 'guest'} {...{lang, user, session, configured, webFreeAccess, sendMagicLink, recordAccountEvent}}/>;
 }
 
-function StarterSession({lang, user, session, configured, sendMagicLink, recordAccountEvent}) {
+function StarterSession({lang, user, session, configured, webFreeAccess, sendMagicLink, recordAccountEvent}) {
   const storage = readStorage();
   const es = lang === 'es', t = (a,b) => es ? a : b;
   const questions = starterQuestions(lang);
@@ -88,7 +88,7 @@ function StarterSession({lang, user, session, configured, sendMagicLink, recordA
       <p>{progress.review.length ? t(`${questions.length} preguntas completadas · ${progress.review.length} para repasar.`,`${questions.length} questions completed · ${progress.review.length} to review.`) : t('Completaste las tres preguntas. Puedes continuar con tu plan de estudio.','You completed all three questions. You can continue with your study plan.')}</p>
       {!user && <div className="starter-save">
         <h2>{t('Guarda este avance con tu cuenta','Save this progress with your account')}</h2>
-        <p>{t('Tu primera cuenta incluye siete días de entrevistas con IA al registrarte. Sin tarjeta ni cobros automáticos.','Your first account includes seven days of AI interviews when you register. No card or automatic charges.')}</p>
+        <p>{webFreeAccess?t('Con un correo verificado puedes practicar con IA gratis, sin vencimiento y con un límite diario.','Verify your email for free AI practice without an expiration date, within a daily limit.'):t('Tu primera cuenta incluye siete días de entrevistas con IA al registrarte. Sin tarjeta ni cobros automáticos.','Your first account includes seven days of AI interviews when you register. No card or automatic charges.')}</p>
         <form onSubmit={send} aria-busy={mail.status === 'sending'}><label htmlFor="starter-email">{t('Correo electrónico','Email address')}</label>
           <input id="starter-email" required type="email" autoComplete="email" maxLength={254} value={email} disabled={mail.status === 'sending'} onChange={e=>setEmail(e.target.value)}/>
           <button className="cta" disabled={!configured || mail.status === 'sending' || mail.remaining > 0}>{mail.status === 'sending' ? t('Enviando…','Sending…') : mail.remaining > 0 ? t(`Reenviar en ${mail.remaining} s`,`Resend in ${mail.remaining}s`) : sentTo ? t('Reenviar enlace','Resend link') : t('Guardar y continuar con mi correo','Save and continue with my email')}</button>

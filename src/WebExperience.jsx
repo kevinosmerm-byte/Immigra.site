@@ -1,8 +1,10 @@
 import React,{useEffect,useRef} from 'react';
 import {modules} from './modules.js';
 import {howItWorksVideo} from './home-study.mjs';
+import {useAccount} from '../modules/citizenship/src/accountContext.js';
 
 export function WebHeader({lang,setLang,page}) {
+  const {webFreeAccess}=useAccount();
   const t=(es,en)=>lang==='es'?es:en;
   const menuRef=useRef(null);
   const closeMenu=()=>{if(menuRef.current)menuRef.current.open=false;};
@@ -19,7 +21,7 @@ export function WebHeader({lang,setLang,page}) {
         <summary>{t('Menú','Menu')}<span aria-hidden="true">⌄</span></summary>
         <nav aria-label={t('Navegación principal','Main navigation')} onClick={event=>{if(event.target.closest('a'))closeMenu();}}>
           <a href="#/" aria-current={!page?'page':undefined}>{t('Inicio','Home')}</a>
-          <a href="#/account">{t('Planes','Plans')}</a>
+          {!webFreeAccess&&<a href="#/account">{t('Planes','Plans')}</a>}
           <a href="#/help" aria-current={page==='help'?'page':undefined}>{t('Recursos','Resources')}</a>
           <a href="#/settings" aria-current={page==='settings'?'page':undefined}>{t('Ajustes','Settings')}</a>
           <a href={howItWorksVideo} target="_blank" rel="noopener noreferrer">{t('Cómo funciona','How it works')}</a>
