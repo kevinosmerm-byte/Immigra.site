@@ -4,8 +4,11 @@ if (card) {
   const choices = card.querySelector('.starter-choices');
   const feedback = card.querySelector('[role="status"]');
   const next = card.querySelector('.starter-next');
+  const continueLink = next.querySelector('a');
+  const startLink = document.querySelector('a[href="#first-question"]');
   choices.hidden = false;
-  document.querySelector('a[href="#first-question"]')?.addEventListener('click', event => {
+  startLink?.addEventListener('click', event => {
+    if (!next.hidden) return;
     event.preventDefault();
     card.scrollIntoView({block: 'center'});
     choices.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
@@ -24,7 +27,11 @@ if (card) {
     feedback.textContent = lead + ' ' + (es ? 'Respuesta en inglés: ' : 'Answer: ') + card.dataset.answer;
     try { localStorage.setItem('immigra.civics.sample.v1', JSON.stringify({review: !correct, time: Date.now()})); } catch {}
     next.hidden = false;
-    next.querySelector('a').focus();
+    if (startLink) {
+      startLink.href = continueLink.href;
+      startLink.textContent = continueLink.textContent;
+    }
+    continueLink.focus();
     document.dispatchEvent(new Event('immigra:sample-completed'));
   });
 }
