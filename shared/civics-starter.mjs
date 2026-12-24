@@ -52,7 +52,9 @@ export function readGuestStarter(storage) { return readProgress(guestKey, storag
 
 export function loadStarter(user, storage, now = Date.now()) {
   const saved = user ? readSavedStarter(user, storage) : readGuestStarter(storage);
-  if (saved) return saved;
+  // Opening the practice saves position zero even before a guest answers.
+  // Only actual guest progress or an account record takes priority over a new sample.
+  if (saved && (user || saved.position > 0)) return saved;
   // A completed public sample is question one, not a new registration requirement.
   try {
     const sample = JSON.parse(storage.getItem('immigra.civics.sample.v1'));

@@ -60,6 +60,30 @@ test('a new visitor starts at question one; only a recent answered sample skips 
     assert.equal(loadStarter(null, storage, now).position, 0);
   }
 });
+test('opening practice without answering does not hide a later public answer', () => {
+  for (const review of [true, false]) {
+    const storage = memory(), now = 10000000;
+    const initial = loadStarter(null, storage, now);
+    saveStarter(null, initial, storage);
+    storage.setItem('immigra.civics.sample.v1', JSON.stringify({time: now + 1, review}));
+    assert.deepEqual(loadStarter(null, storage, now + 2), {
+      position: 1, review: review ? [0] : [], completedDay: ''
+    });
+    assert.deepEqual(loadStarter(null, storage, now + 3600001), initial);
+  }
+});
+test('a new public answer preserves existing guest answers and saved account state', () => {
+  const storage = memory(), now = 10000000;
+  const account = {position: 0, review: [], completedDay: ''};
+  saveStarter('member', account, storage);
+  storage.setItem('immigra.civics.sample.v1', JSON.stringify({time: now, review: false}));
+  for (const position of [1, 2, 3]) {
+    const guest = {position, review: [0], completedDay: position === 3 ? '2026-12-22' : ''};
+    saveStarter(null, guest, storage);
+    assert.deepEqual(loadStarter(null, storage, now), guest);
+    assert.deepEqual(loadStarter('member', storage, now), account);
+  }
+});
 test('guests can complete and resume all questions without an account or overwriting account progress', () => {
   const storage = memory(), saved = {position: 3, review: [0, 2], completedDay: '2026-11-22'};
   saveStarter('member', {position: 2, review: [], completedDay: ''}, storage);
