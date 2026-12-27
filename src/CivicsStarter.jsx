@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {useAccount} from '../modules/citizenship/src/accountContext.js';
-import {allowStarterTransfer, claimStarter, dailyCivicsPlan, loadStarter, saveStarter, starterNextStep, starterQuestions, starterReviewRoute} from '../shared/civics-starter.mjs';
+import {advanceReviewRound, allowStarterTransfer, claimStarter, dailyCivicsPlan, loadStarter, saveStarter, starterNextStep, starterQuestions, starterReviewRoute, beginReviewRound} from '../shared/civics-starter.mjs';
 import {useEmailLinkDelivery} from '../shared/useEmailLinkDelivery.js';
 
 const practice = '#/citizenship/civics';
@@ -22,7 +22,7 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
   const [sentTo,setSentTo] = useState('');
   const mail = useEmailLinkDelivery();
   const [selection,setSelection] = useState(null);
-  const [reviewIndex,setReviewIndex] = useState(() => window.location.hash === starterReviewRoute && starterNextStep(progress) === 'review' ? progress.review[0] : null);
+  const [round,setRound] = useState(() => window.location.hash === starterReviewRoute ? beginReviewRound(progress) : null);
   const [showChoices,setShowChoices] = useState(false);
   const [reviewAttempted,setReviewAttempted] = useState(false);
   const firstChoice = useRef(null);
@@ -31,11 +31,11 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
   const record = name => { if (user) void recordAccountEvent(name, 'civics_intro').catch(() => {}); };
   useEffect(() => { saveStarter(user, progress, storage); }, [user, progress, storage]);
   useEffect(() => {
-    if (user && (starterNextStep(progress) === 'resume' || reviewIndex !== null) && !started.current) {
+    if (user && (starterNextStep(progress) === 'resume' || round) && !started.current) {
       started.current = true;
       void recordAccountEvent('practice_started', 'civics_intro').catch(() => {});
     }
-  }, [user, progress, reviewIndex, recordAccountEvent]);
+  }, [user, progress, round, recordAccountEvent]);
   const update = next => { saveStarter(user, next, storage); setProgress(next); };
   async function send(event) {
     event.preventDefault();
@@ -47,13 +47,14 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
     }
   }
   const finished = progress.position >= questions.length;
-  const index = reviewIndex ?? progress.position;
+  const reviewing = round !== null;
+  const index = reviewing ? progress.review[0] : progress.position;
   const question = questions[index];
-  const reviewing = reviewIndex !== null;
-  const offerReview = starterNextStep(progress) === 'review' && !reviewAttempted;
+  const lastQuestion = reviewing ? round.step === round.total : index === questions.length - 1;
+  const offerReview = starterNextStep(progress) === 'review';
   const returning = progress.completedDay && progress.completedDay !== localDay();
   function startReview() {
-    setReviewIndex(progress.review[0]);
+    setRound(beginReviewRound(progress));
     setShowChoices(false);
     setSelection(null);
     started.current = true;
@@ -63,12 +64,14 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
   function next() {
     if (selection === null) return;
     if (reviewing) {
-      const remaining = progress.review.filter(i => i !== index);
-      if (selection !== question.correct) remaining.push(index);
-      update({...progress, review: remaining});
-      record('practice_completed');
-      setReviewAttempted(true);
-      setReviewIndex(null);
+      const result = advanceReviewRound(progress, round, selection === question.correct);
+      update(result.progress);
+      setRound(result.round);
+      setShowChoices(false);
+      if (!result.round) {
+        record('practice_completed');
+        setReviewAttempted(true);
+      }
     } else {
       const position = index + 1;
       const review = [...new Set([...progress.review, ...(selection === question.correct ? [] : [index])])];
@@ -84,7 +87,7 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
   return <section className="starter-card starter-panel" aria-labelledby="starter-title">
     <link rel="stylesheet" href="/civics-starter.css" precedence="default"/>
     {finished && !reviewing ? <>
-      <h1 tabIndex="-1" ref={promptRef} id="starter-title">{reviewAttempted ? t('Repaso completado','Review complete') : returning ? t('Tu práctica de hoy','Your practice today') : t('Tres preguntas practicadas','Three questions practiced')}</h1>
+      <h1 tabIndex="-1" ref={promptRef} id="starter-title">{reviewAttempted ? t('Resultado del repaso','Review results') : returning ? t('Tu práctica de hoy','Your practice today') : t('Tres preguntas practicadas','Three questions practiced')}</h1>
       <p>{progress.review.length ? t(`${questions.length} preguntas completadas · ${progress.review.length} para repasar.`,`${questions.length} questions completed · ${progress.review.length} to review.`) : t('Completaste las tres preguntas. Puedes continuar con tu plan de estudio.','You completed all three questions. You can continue with your study plan.')}</p>
       {!user && <div className="starter-save">
         <h2>{t('Guarda este avance con tu cuenta','Save this progress with your account')}</h2>
@@ -97,20 +100,21 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
         <small>{t('Para vincular este avance, abre el enlace en este navegador. Se guarda en este dispositivo; no se sincroniza con otros.','To link this progress, open the email link in this browser. Progress stays on this device and does not sync to others.')}</small>
       </div>}
       <p>{offerReview
-        ? t('Vuelve a intentar una pregunta que te costó. Primero trata de recordar la respuesta.','Try a question you missed. First, see if you can recall the answer.')
+        ? t('Trata de recordar cada respuesta antes de ver las opciones.','Try to recall each answer before looking at the choices.')
         : t('Tu plan de ciudadanía te sugiere la siguiente actividad y te indica cuánto tiempo lleva.','Your citizenship plan suggests your next activity and shows how long it takes.')}</p>
-      {offerReview
-        ? <button className="cta" onClick={startReview}>{t('Repasar una pregunta','Review a question')}</button>
-        : <a className="cta" href={dailyCivicsPlan}>{t('Abrir mi plan de hoy','Open my daily plan')}</a>}
+      {offerReview && <button className="cta" onClick={startReview}>{progress.review.length === 1
+        ? t('Repasar una pregunta','Review a question')
+        : t(`Repasar ${progress.review.length} preguntas`,`Review ${progress.review.length} questions`)}</button>}
+      {(!offerReview || reviewAttempted) && <div><a className={offerReview ? 'starter-link' : 'cta'} href={dailyCivicsPlan}>{t('Abrir mi plan de hoy','Open my daily plan')}</a></div>}
     </> : <>
-      <p>{reviewing?t('Repaso','Review'):t('Práctica de civismo','Civics practice') + ' · ' + (index + 1) + ' / ' + questions.length}</p>
+      <p>{reviewing ? t('Repaso','Review') : t('Práctica de civismo','Civics practice')} · {reviewing ? round.step : index + 1} / {reviewing ? round.total : questions.length}</p>
       {!user && !reviewing && <small>{t('Tres preguntas gratis. No necesitas registrarte.','Three free questions. No registration needed.')}</small>}
       <h1 id="starter-title" tabIndex="-1" ref={promptRef}>{question.prompt}</h1>
       {reviewing && !showChoices ? <>
         <p>{t('Intenta responder en voz alta antes de ver las opciones.','Try answering out loud before you look at the choices.')}</p>
         <button className="cta" onClick={()=>{setShowChoices(true); requestAnimationFrame(()=>firstChoice.current?.focus());}}>{t('Ver opciones','Show choices')}</button>
       </> : <div className="starter-choices">{question.choices.map((choice,i)=><button ref={i===0?firstChoice:undefined} key={choice} disabled={selection!==null} data-result={selection===null?undefined:i===question.correct?'correct':i===selection?'review':undefined} onClick={()=>setSelection(i)}>{choice}</button>)}</div>}
-      {selection!==null && <><p role="status">{selection===question.correct?t('¡Correcto!','Correct!'):t('Para repasar.','Worth reviewing.')} {t('Respuesta en inglés: ','Answer: ')}<span lang="en">{question.answer}</span></p><button className="cta" onClick={next}>{reviewing||index===questions.length-1?t('Ver mi avance','See my progress'):t('Siguiente pregunta','Next question')}</button></>}
+      {selection!==null && <><p role="status">{selection===question.correct?t('¡Correcto!','Correct!'):t('Para repasar.','Worth reviewing.')} {t('Respuesta en inglés: ','Answer: ')}<span lang="en">{question.answer}</span></p><button className="cta" onClick={next}>{lastQuestion?t('Ver mi avance','See my progress'):t('Siguiente pregunta','Next question')}</button></>}
     </>}
     <div><a className="starter-link" href={practice}>{t('Abrir el banco de civismo','Open the civics study bank')}</a></div>
   </section>;

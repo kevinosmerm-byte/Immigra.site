@@ -96,6 +96,21 @@ export function starterNextStep(progress) {
   return progress.review.length ? 'review' : 'plan';
 }
 
+export function beginReviewRound(progress) {
+  return starterNextStep(progress) === 'review' ? {step: 1, total: progress.review.length} : null;
+}
+
+// The round length stays fixed. A missed answer goes behind the unvisited
+// questions so it can be tried again in a later round, never in a loop.
+export function advanceReviewRound(progress, round, correct) {
+  const [current, ...review] = progress.review;
+  if (!correct) review.push(current);
+  return {
+    progress: {...progress, review},
+    round: round.step < round.total ? {...round, step: round.step + 1} : null
+  };
+}
+
 export function saveStarter(user, state, storage) {
   try { storage.setItem(user ? 'immigra.civics.starter.v1:' + user : guestKey, JSON.stringify(state)); } catch {}
 }

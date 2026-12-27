@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {starterQuestions,loadStarter,readSavedStarter,saveStarter,starterCallback,starterAuthReturn,starterNextStep,readGuestStarter,allowStarterTransfer,claimStarter} from '../shared/civics-starter.mjs';
+import {advanceReviewRound,beginReviewRound,starterQuestions,loadStarter,readSavedStarter,saveStarter,starterCallback,starterAuthReturn,starterNextStep,readGuestStarter,allowStarterTransfer,claimStarter} from '../shared/civics-starter.mjs';
 import {starterCard} from '../scripts/civics-starter-card.mjs';
 import {getCivicsQuestion} from '../modules/citizenship/src/civicsQuestionBank.js';
 
@@ -42,6 +42,37 @@ test('a returning learner gets one next step based on actual progress', () => {
   assert.equal(starterNextStep({position: 2, review: [0]}), 'resume');
   assert.equal(starterNextStep({position: 3, review: [1]}), 'review');
   assert.equal(starterNextStep({position: 3, review: []}), 'plan');
+});
+
+test('a review visits each missed question once and offers only remaining misses next time', () => {
+  const saved = {position: 3, review: [2, 0, 1], completedDay: '2026-12-25'};
+  const round = beginReviewRound(saved);
+  assert.deepEqual(round, {step: 1, total: 3});
+  const first = advanceReviewRound(saved, round, false);
+  assert.deepEqual(first.progress.review, [0, 1, 2]);
+  assert.deepEqual(first.round, {step: 2, total: 3});
+  const second = advanceReviewRound(first.progress, first.round, true);
+  assert.deepEqual(second.progress.review, [1, 2]);
+  assert.deepEqual(second.round, {step: 3, total: 3});
+  const third = advanceReviewRound(second.progress, second.round, true);
+  assert.equal(third.round, null);
+  assert.deepEqual(third.progress, {...saved, review: [2]});
+  assert.deepEqual(saved.review, [2, 0, 1]);
+  const retry = beginReviewRound(third.progress);
+  assert.deepEqual(retry, {step: 1, total: 1});
+  const last = advanceReviewRound(third.progress, retry, true);
+  assert.equal(last.round, null);
+  assert.equal(beginReviewRound(last.progress), null);
+  assert.equal(starterNextStep(last.progress), 'plan');
+});
+
+test('review never loops when all answers are missed or starts during the initial practice', () => {
+  assert.equal(beginReviewRound({position: 2, review: [1]}), null);
+  const saved = {position: 3, review: [0, 2], completedDay: '2026-12-25'};
+  const first = advanceReviewRound(saved, beginReviewRound(saved), false);
+  const last = advanceReviewRound(first.progress, first.round, false);
+  assert.equal(last.round, null);
+  assert.deepEqual(last.progress, saved);
 });
 
 const memory = () => {
