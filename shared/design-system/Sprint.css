@@ -144,3 +144,47 @@ html:has(#arena[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  #citizenship-root .arena-entry .arena-coin,.arena-coin>div,.arena-coin::before,.arena-coin::after{animation:none}
 }
+
+/* Phone-sized Civic Arena: fill Safari's visible viewport, not a centered card.
+   Keep the desktop dialog and the game's existing controls unchanged. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+ #arena {
+  inset: 0; margin: 0; width: 100%; max-width: none;
+  height: 100vh; height: 100dvh; max-height: none;
+  border-width: 4px; border-radius: 14px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  font-size: 16px; -webkit-text-size-adjust: 100%;
+ }
+ #arena[open] {display: flex; flex-direction: column;}
+ #arena > * {flex-shrink: 0;}
+ #arena header {gap: 8px;}
+ #arena header button {min-height: 44px; padding: 8px 10px; font-size: 15px;}
+ #arena header button:last-child {width: 44px; flex: 0 0 44px; padding: 0;}
+ #arena .arena-brand {font-size: 15px; padding-left: 3em;}
+ #arena .arena-stats {font-size: 13px; margin: 14px 0 6px; gap: 5px;}
+ #arena .arena-track {margin: 0 0 18px;}
+ #arena .arena-question:has(.prism) {min-height: 128px; display: flex; flex-direction: column; justify-content: center; padding: 34px 5% 18px; box-sizing: border-box;}
+ #arena .arena-question strong {font-size: 11px; padding-inline: 16px;}
+ #arena h2 {font-size: clamp(22px, 5.6vw, 26px); line-height: 1.25; overflow-wrap: anywhere;}
+ #arena .arena-answers {margin-top: 15px; gap: 9px;}
+ #arena .arena-answers button {font-size: 17px; line-height: 1.3; min-height: 66px; padding: 10px; gap: 10px;}
+ #arena p, #arena details, #arena [role=status] {font-size: 16px;}
+ #arena .arena-tools {display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px;}
+ #arena .arena-tools button {font-size: 12px; min-height: 44px; white-space: normal; gap: 4px; padding: 6px 3px;}
+ #arena .arena-tools svg {width: 16px;}
+ #arena .arena-next {font-size: 18px; min-height: 52px;}
+ #arena footer {margin-top: auto; padding-top: 12px; min-height: 44px; font-size: 14px;}
+ #arena footer button {min-height: 44px; font-size: 14px;}
+ #arena > div:has(> .arena-question) {margin-bottom: 16px;}
+}
+@media (max-width: 420px) {
+ #arena .arena-answers {grid-template-columns: minmax(0,1fr);}
+ #arena .arena-answers button {min-height: 54px;}
+}
+@media (max-width: 359px) {
+ #arena .arena-brand {font-size: 13px;}
+ #arena header button {padding-inline: 6px;}
+ #arena .arena-stats {font-size: 12px;}
+ #arena .arena-tools {grid-template-columns: repeat(2, minmax(0,1fr));}
+}
