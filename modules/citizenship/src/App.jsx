@@ -1,3 +1,4 @@
+import Sprint from './Sprint.jsx';
 import InterviewerPicker from "../../../shared/interview-ui/InterviewerPicker.jsx";
 import {interviewerLabel} from "../../../shared/interview-ui/interviewer-media.mjs";
 import {ConversationPractice} from "./ConversationPractice.jsx";
@@ -1218,6 +1219,7 @@ function AppContent({ userKey,platformLanguage,onPlatformLanguageChange }) {
             </div>
           </section>
 
+
           <nav className="civics-modes" aria-label={t("Civics study modes", "Formas de estudiar civismo")}>
             <button className={civicsStudyMode === "study" ? "active" : ""} onClick={() => { setCivicsStudyMode("study"); setCivicsFlipped(false); }}>{copy.cards}</button>
             <button onClick={() => startInterview("civics")}>{copy.practice}</button>
@@ -1608,6 +1610,7 @@ function AppContent({ userKey,platformLanguage,onPlatformLanguageChange }) {
   return (
     <>
     <PlatformHome
+      game={platformLanguage && <Sprint key={userKey} lang={language} userKey={userKey} profile={civicProfile}/>}
       onStartN400Interview={() => startInterview("n400")}
       onStartCivicsInterview={() => startInterview("civics")}
       onOpenFeature={openPracticeModule}

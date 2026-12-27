@@ -3,7 +3,7 @@ import '../../shared/design-system/citizenship-dashboard.css';
 import {PremiumIcon} from '../../shared/design-system/PremiumIcon.jsx';
 import React from 'react';
 import {SectionTitle,ActionCard} from '../../shared/design-system/Components.jsx';
-export default function PlatformHome({language,onStartN400Interview,onStartCivicsInterview,onOpenFeature,onOpenProgress,onOpenPodcasts,onNavigate,onContinue,plan,nextAction,practiceSummary}) {
+export default function PlatformHome({game,language,onStartN400Interview,onStartCivicsInterview,onOpenFeature,onOpenProgress,onOpenPodcasts,onNavigate,onContinue,plan,nextAction,practiceSummary}) {
  const t=(es,en)=>language==='es'?es:en;
  const viewed=practiceSummary?.civics?.viewed||0;
  const progress=Math.min(100,Math.round(viewed/128*100));
@@ -25,7 +25,7 @@ export default function PlatformHome({language,onStartN400Interview,onStartCivic
    <details><summary>{t('Ver actividades','View activities')}</summary><ol>{plan.items.map(x=><li key={x.id}>{x.label} · {x.minutes} min</li>)}</ol></details>
   </GlassCard>
   <div className="citizen-section-label"><h2>{t('¿Qué quieres practicar?','What would you like to practice?')}</h2><span>{t('A tu ritmo','At your pace')}</span></div>
-  <div className="citizen-activity-grid">{activities.map(([id,title,description,action])=><ActionCard key={id} icon={<StudyIcon name={id}/>} title={title} description={description} onClick={action}/>)}</div>
+  <div className="citizen-activity-grid">{game}{activities.map(([id,title,description,action])=><ActionCard key={id} icon={<StudyIcon name={id}/>} title={title} description={description} onClick={action}/>)}</div>
   <GlassCard as="button" className="citizen-progress-link" onClick={onOpenProgress}><StudyIcon name="progress"/><span><strong>{t('Mi progreso','My progress')}</strong><small>{t(`${viewed} de 128 preguntas consultadas`,`${viewed} of 128 questions viewed`)}</small></span><GlassProgress value={viewed} max={128} label={t("Preguntas consultadas","Questions viewed")}/><b>{progress}%</b><span aria-hidden="true">→</span></GlassCard>
   <GlassSection className="citizen-resources" icon={<PremiumIcon name="bulb"/>} title={t('Más formas de aprender','More ways to learn')} description={t('Recursos adicionales para apoyar tu práctica.','Additional resources to support your practice.')}><div className="citizen-resource-grid">
    {[
@@ -37,3 +37,4 @@ export default function PlatformHome({language,onStartN400Interview,onStartCivic
  </div>;
 }
 function StudyIcon({name}) {const icons={'128':'notebook',civics:'video-camera','N-400':'file-text','study-n400':'notebook',Aa:'open-book',write:'pencil',words:'text',progress:'chart'};return <PremiumIcon name={icons[name]} library={['Aa','write'].includes(name)?'fluent':'3dicons'}/>;}
+
