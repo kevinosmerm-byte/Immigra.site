@@ -7,6 +7,36 @@ import {starterQuestions, loadStarter} from '../shared/civics-starter.mjs';
 
 const script = readFileSync(new URL('../public/civics-starter.mjs', import.meta.url), 'utf8');
 for (const lang of ['es', 'en']) {
+  test(`the ${lang} guide offers the current language's practice link only for a recent sample`, () => {
+    const now = 10000000;
+    const [,href,textContent] = starterCard(lang).match(/class="starter-next" hidden><a class="cta" href="([^"]+)">([^<]+)/);
+    for (const value of [
+      {review: false, time: now}, {review: true, time: now - 3599999},
+      {review: false, time: now - 3600000}, {review: true, time: now + 1},
+      {review: 'yes', time: now}, {review: true, time: String(now)}, null, 'invalid', 'blocked'
+    ]) {
+      const localStorage = {getItem(key) {
+        if (value === 'blocked') throw new Error('storage unavailable');
+        if (key !== 'immigra.civics.sample.v1') return null;
+        return value === 'invalid' ? '{' : JSON.stringify(value);
+      }};
+      const resume = loadStarter(null, localStorage, now).position === 1;
+      const top = Object.assign(new EventTarget(), {href:'#first-question', textContent:'start'});
+      const next = {hidden:true, querySelector:()=>({href,textContent})};
+      const choices = {hidden:true, addEventListener(){}, querySelector:()=>null};
+      const card = {scrollIntoView(){}, querySelector:s=>s==='.starter-next' ? next : choices};
+      const document = {
+        documentElement:{lang}, querySelector:s=>s==='[data-starter-card]' ? card : top
+      };
+      runInNewContext(script,{document, localStorage, Date:{now:()=>now}});
+      assert.equal(top.href, resume ? `/?lang=${lang}#/first-practice` : '#first-question');
+      assert.equal(top.textContent, resume ? textContent : 'start');
+      assert.equal(top.dispatchEvent(new Event('click',{cancelable:true})), resume);
+      assert.equal(choices.hidden, false);
+      assert.equal(next.hidden, true);
+    }
+  });
+
   test(`the top link continues after either answer in ${lang}`, () => {
     const question = starterQuestions(lang)[0];
     const [,href,textContent] = starterCard(lang).match(/class="starter-next" hidden><a class="cta" href="([^"]+)">([^<]+)/);

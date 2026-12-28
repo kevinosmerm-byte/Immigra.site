@@ -6,13 +6,37 @@ if (card) {
   const next = card.querySelector('.starter-next');
   const continueLink = next.querySelector('a');
   const startLink = document.querySelector('a[href="#first-question"]');
-  choices.hidden = false;
-  startLink?.addEventListener('click', event => {
-    if (!next.hidden) return;
+  const sampleKey = 'immigra.civics.sample.v1';
+
+  // Use the same one-hour handoff as loadStarter. Returning to the guide
+  // must not change the answer, extend its lifetime or count a second answer.
+  function hasRecentSample() {
+    try {
+      const sample = JSON.parse(localStorage.getItem(sampleKey));
+      if (typeof sample?.review !== 'boolean' || !Number.isFinite(sample.time)) return false;
+      const age = Date.now() - sample.time;
+      return age >= 0 && age < 3600000;
+    } catch {
+      return false;
+    }
+  }
+
+  function continuePractice() {
+    if (!startLink) return;
+    startLink.removeEventListener('click', focusQuestion);
+    startLink.href = continueLink.href;
+    startLink.textContent = continueLink.textContent;
+  }
+
+  function focusQuestion(event) {
     event.preventDefault();
     card.scrollIntoView({block: 'center'});
     choices.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
-  });
+  }
+
+  choices.hidden = false;
+  if (hasRecentSample()) continuePractice();
+  else startLink?.addEventListener('click', focusQuestion);
 
   choices.addEventListener('click', event => {
     const button = event.target.closest('button[data-choice]');
@@ -25,12 +49,9 @@ if (card) {
     for (const option of choices.children) option.disabled = true;
     const lead = correct ? (es ? '¡Correcto!' : 'Correct!') : (es ? 'Para repasar.' : 'Worth reviewing.');
     feedback.textContent = lead + ' ' + (es ? 'Respuesta en inglés: ' : 'Answer: ') + card.dataset.answer;
-    try { localStorage.setItem('immigra.civics.sample.v1', JSON.stringify({review: !correct, time: Date.now()})); } catch {}
+    try { localStorage.setItem(sampleKey, JSON.stringify({review: !correct, time: Date.now()})); } catch {}
     next.hidden = false;
-    if (startLink) {
-      startLink.href = continueLink.href;
-      startLink.textContent = continueLink.textContent;
-    }
+    continuePractice();
     continueLink.focus();
     document.dispatchEvent(new Event('immigra:sample-completed'));
   });
