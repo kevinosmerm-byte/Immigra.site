@@ -1,6 +1,6 @@
-#arena{--cyan:#6be8ff;--gold:#ffd581;--ink:#d3dff1;position:fixed;inset:0;margin:auto;width:min(94vw,660px);max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vw,24px);border:1px solid #3478ff;border-radius:22px;background:radial-gradient(ellipse at 0 0,#163675,transparent 56%),radial-gradient(ellipse at 100% 100%,#311965,transparent 45%),#070b1b;color:white;font:500 15px/1.4 system-ui;text-align:center;box-shadow:0 15px 70px #0007,0 0 24px #3478ff44;color-scheme:dark}
+#arena{--cyan:#6be8ff;--gold:#ffd581;--ink:#d3dff1;position:fixed;inset:0;margin:auto;width:94vw;max-height:96vh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vw,24px);border:1px solid #3478ff;border-radius:22px;background:radial-gradient(ellipse at 0 0,#163675,transparent 56%),radial-gradient(ellipse at 100% 100%,#311965,transparent 45%),#070b1b;color:white;font:500 15px/1.4 system-ui;text-align:center;box-shadow:0 15px 70px #0007,0 0 24px #3478ff44;color-scheme:dark}
 #arena::backdrop{background:#07132cb5;backdrop-filter:blur(7px)}
-#arena :is(header,footer,.arena-stats,.arena-tools){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:none;padding:0;position:static;color:var(--ink);font-size:12px}
+#arena :where(header,footer,.arena-stats,.arena-tools){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:none;padding:0;position:static;color:var(--ink);font-size:12px}
 #arena .arena-brand{position:relative;text-align:left;padding-left:36px;font-weight:950;letter-spacing:2px;color:white;margin-right:auto}
 #arena small{display:block;color:var(--cyan);font-size:9px}
 #arena .arena-brand i{position:absolute;left:0;top:2px;width:25px;height:25px;border-radius:50%;background:radial-gradient(white,#3478ff 25%,#081d56 61%,#6be8ff);box-shadow:0 0 14px #6be8ff}
@@ -32,33 +32,34 @@
 #arena .arena-tools button{flex:auto;padding:7px}
 #arena footer{margin-top:12px;border-top:1px solid #87b7ff33;padding-top:10px}
 @media(max-width:540px){#arena .arena-answers.tall{grid-template-columns:1fr}#arena .arena-answers.tall button{min-height:48px}#arena .arena-answers button{padding:8px;gap:6px}#arena .arena-stats{font-size:11px}}
-@media(prefers-reduced-motion:no-preference){
-html:not([data-reduce-motion=true]) #arena .arena-brand i{animation:glow 2.6s infinite alternate}
-html:not([data-reduce-motion=true]) #arena .arena-question:before{animation:beam 3s infinite alternate}
-html:not([data-reduce-motion=true]) #arena .arena-question{animation:arrive .26s ease-out}
-html:not([data-reduce-motion=true]) #arena :is(.yes,.arena-stats b){animation:reward .44s}
-html:not([data-reduce-motion=true]) #arena .no{animation:shake .25s}
-html:not([data-reduce-motion=true]) #arena .arena-win:after{position:absolute;content:'✦';left:50%;color:var(--gold);opacity:0;pointer-events:none;text-shadow:58px 14px #23ffc0,-58px 8px #ff5277,85px -4px #6be8ff,-85px -18px #ffd581;animation:sparks .75s}
-}
-@keyframes glow{to{box-shadow:0 0 25px #873dff,0 0 42px #3478ff}}
-@keyframes beam{to{transform:translateX(20%);opacity:.45}}
-@keyframes arrive{from{opacity:.45;transform:translateY(6px)}}
-@keyframes reward{45%{transform:scale(1.06);filter:brightness(1.5)}}
-@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@keyframes sparks{from{opacity:1}to{transform:translateY(-85px) scale(1.5);opacity:0}}
-@media(prefers-reduced-motion:reduce){#arena *{transition:none!important}}
-
-/* Civic Arena reference layout: keep the question panel stable between turns. */
 html:has(#arena[open]){overflow:hidden}
-@media(min-width:640px){
- #arena{width:min(660px,calc(100vw - 38px));padding:24px}
- #arena .arena-question{min-height:150px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:26px}
- #arena h2{font-size:25px}
- #arena .arena-answers button{font-size:16px}
- #arena footer{padding-top:0}
-}
-/* Prism frame */
-#arena{--edge:clamp(10px,2.5vw,18px);width:min(640px,96vw);padding:var(--edge);border:10px solid #010610;border-radius:25px;background:radial-gradient(ellipse at 5% 0,#062552,transparent 32%),radial-gradient(ellipse at 99% 100%,#261148,transparent 33%),#020918;box-shadow:inset 0 0 0 2px #1597d5,inset 0 0 24px #007dd749,0 18px 65px #0009;isolation:isolate;font-family:Arial,sans-serif}
+#arena[open] {display:flex; flex-direction:column}
+#arena > * {flex-shrink:0}
+#arena .arena-question {box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center}
+#arena .arena-turn, #arena .arena-complete {flex:1 0 auto; display:flex; flex-direction:column; margin-bottom:14px}
+#arena .arena-turn > * {flex-shrink:0}
+#arena .arena-turn .arena-question {flex:1 0 auto}
+#arena .arena-turn .arena-question h2 {max-width:36ch; text-wrap:balance}
+#arena .arena-turn .arena-question p {max-width:62ch; text-wrap:balance}
+#arena .arena-complete {gap:16px}
+#arena .arena-complete button {min-width: min(100%, 16rem)}
+#arena .arena-answers button {min-width:0; white-space:normal; position:relative; overflow:hidden}
+#arena .arena-answers button:disabled {cursor:default}
+#arena .arena-answers button.yes b {background:#23ffc0; color:#052738; border-color:transparent}
+#arena .arena-answers button.no b {background:#ffb5ca; color:#461029; border-color:transparent}
+#arena .arena-answers button.no {box-shadow:inset 0 0 20px #ec315c55, 0 0 14px #ec315c44}
+#arena header .arena-sound[aria-pressed=true] {color:var(--cyan);border-color:var(--cyan)}
+#arena header .arena-sound[aria-pressed=false] {color:#bfcde4; border-color:#536b8f}
+#arena header .arena-restart {color:var(--color-white,#fff)}
+#arena header .arena-restart svg {color:var(--cyan)}
+#arena [role=status].arena-win {color:#48ffcd}
+#arena [role=status].arena-miss {color:#ffb5ca}
+#arena [role=status] > span:first-child {overflow-wrap:anywhere; min-width:0}
+#arena .arena-stats span:first-child {font-variant-numeric:tabular-nums}
+#arena .arena-track i {transition:width .6s ease-out}
+
+/* Preserve Civic Arena's prism frame. */
+#arena{border:10px solid #010610;border-radius:25px;background:radial-gradient(ellipse at 5% 0,#062552,transparent 32%),radial-gradient(ellipse at 99% 100%,#261148,transparent 33%),#020918;box-shadow:inset 0 0 0 2px #1597d5,inset 0 0 24px #007dd749,0 18px 65px #0009;isolation:isolate;font-family:Arial,sans-serif}
 #arena:before,#arena:after{content:"";pointer-events:none;position:absolute;left:0;right:0;z-index:-1;height:14%;background:radial-gradient(ellipse 28% 5% at 68% 0,#b7ffff,#009fff80 32%,transparent 85%),linear-gradient(148deg,transparent 45%,#0065b95e 49%,#009cffad 49.5%,#00376a9e 50%,transparent 61%);top:0}
 #arena:after{top:auto;bottom:0;transform:rotate(180deg);filter:hue-rotate(49deg);opacity:.7}
 #arena header{gap:10px}
@@ -84,7 +85,7 @@ html:has(#arena[open]){overflow:hidden}
 #arena .arena-answers button{min-height:62px}
 #arena .arena-answers b{border:1px solid #00cbff;background:#003553;box-shadow:0 0 7px #00ccff44;min-width:1.95em;padding:4px;text-align:center}
 #arena [role=status]{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0}
-#arena [role=status]:before,#arena [role=status]:not(.arena-win):after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#00bfff,transparent)}
+#arena [role=status]:before,#arena [role=status]:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#00bfff,transparent)}
 #arena .arena-tools button{font-size:14px;gap:6px}
 #arena .arena-tools button:is(:first-child,:last-child) svg{color:#ffe248;filter:drop-shadow(0 0 4px #ffcc00aa)}
 #arena footer{margin-top:20px;border-color:#1563a5;padding-top:3px;min-height:40px}
@@ -145,8 +146,7 @@ html:has(#arena[open]){overflow:hidden}
  #citizenship-root .arena-entry .arena-coin,.arena-coin>div,.arena-coin::before,.arena-coin::after{animation:none}
 }
 
-/* Phone-sized Civic Arena: fill Safari's visible viewport, not a centered card.
-   Keep the desktop dialog and the game's existing controls unchanged. */
+/* Phone and touch landscape: use the whole visible screen, including safe insets. */
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
  #arena {
   inset: 0; margin: 0; width: 100%; max-width: none;
@@ -156,16 +156,14 @@ html:has(#arena[open]){overflow:hidden}
   overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
   font-size: 16px; -webkit-text-size-adjust: 100%;
  }
- #arena[open] {display: flex; flex-direction: column;}
- #arena > * {flex-shrink: 0;}
- #arena header {gap: 8px;}
+ #arena header {gap: 6px;}
  #arena header button {min-height: 44px; padding: 8px 10px; font-size: 15px;}
  #arena header button:last-child {width: 44px; flex: 0 0 44px; padding: 0;}
- #arena .arena-brand {font-size: 15px; padding-left: 3em;}
+ #arena .arena-brand {font-size: clamp(12px,3.6vw,16px); padding-left: 3em;}
  #arena .arena-stats {font-size: 13px; margin: 14px 0 6px; gap: 5px;}
  #arena .arena-track {margin: 0 0 18px;}
  #arena .arena-question:has(.prism) {min-height: 128px; display: flex; flex-direction: column; justify-content: center; padding: 34px 5% 18px; box-sizing: border-box;}
- #arena .arena-question strong {font-size: 11px; padding-inline: 16px;}
+ #arena .arena-question strong {font-size: clamp(10px, 2.8vw, 12px); padding-inline: 14px; letter-spacing: .08em;}
  #arena h2 {font-size: clamp(22px, 5.6vw, 26px); line-height: 1.25; overflow-wrap: anywhere;}
  #arena .arena-answers {margin-top: 15px; gap: 9px;}
  #arena .arena-answers button {font-size: 17px; line-height: 1.3; min-height: 66px; padding: 10px; gap: 10px;}
@@ -176,70 +174,100 @@ html:has(#arena[open]){overflow:hidden}
  #arena .arena-next {font-size: 18px; min-height: 52px;}
  #arena footer {margin-top: auto; padding-top: 12px; min-height: 44px; font-size: 14px;}
  #arena footer button {min-height: 44px; font-size: 14px;}
- #arena > div:has(> .arena-question) {margin-bottom: 16px;}
+ #arena .arena-turn {margin-bottom: 14px;}
 }
-@media (max-width: 420px) {
+@media (max-width: 500px) {
+ #arena header {display:grid; grid-template-columns:minmax(0,1fr) auto 44px 44px;}
+ #arena header button.arena-sound {width:44px; padding:0;}
+ #arena .arena-sound span {display:none;}
+ #arena .arena-tools button {flex-direction:column; font-size:12px; min-height:54px; gap:3px;}
+ #arena .arena-tools svg {width:18px;}
+ #arena header .arena-restart {font-size:14px; gap:5px; padding-inline:8px;}
+ #arena header svg {width:18px;}
+}
+@media (max-width: 480px) {
  #arena .arena-answers {grid-template-columns: minmax(0,1fr);}
- #arena .arena-answers button {min-height: 54px;}
+ #arena .arena-answers button {min-height: clamp(54px,7.6dvh,78px);}
+}
+@media (max-width: 389px) {
+ #arena .arena-brand {font-size: 12px; padding-left:0;}
+ #arena .arena-brand i {display:none;}
 }
 @media (max-width: 359px) {
- #arena .arena-brand {font-size: 13px;}
+ #arena header .arena-restart svg {display:none;}
  #arena header button {padding-inline: 6px;}
  #arena .arena-stats {font-size: 12px;}
- #arena .arena-tools {grid-template-columns: repeat(2, minmax(0,1fr));}
+ #arena header {gap:4px;}
+ #arena .arena-stats b,#arena .arena-stats span:last-child {padding:3px 5px;}
+}
+/* Keep the choices and next action reachable on shorter phones. Long text
+   still grows naturally and can be scrolled inside the dialog. */
+@media (max-width: 500px) and (max-height: 799px) {
+ #arena .arena-stats {margin:7px 0 4px;}
+ #arena .arena-track {margin-bottom:10px;}
+ #arena .arena-question:has(.prism) {min-height:122px; padding:26px 5% 10px;}
+ #arena h2 {font-size:clamp(19px,5.5vw,22px);}
+ #arena .arena-question p {font-size:15px; margin:3px 0;}
+ #arena .arena-answers {gap:6px; margin-top:10px;}
+ #arena .arena-answers button {padding:6px 10px; min-height:clamp(46px,7.5dvh,60px);}
+ #arena [role=status] {margin:8px 0;}
+ #arena details {margin:2px 0 8px;}
+ #arena .arena-turn {margin-bottom:8px;}
+ #arena footer {padding-top:5px; min-height:26px;}
+}
+@media (max-width: 500px) and (max-height: 620px) {
+ #arena {padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom));}
+ #arena .arena-tools button {min-height:44px; padding-block:3px;}
+ #arena .arena-answers button {min-height:44px; font-size:16px; padding-block:4px;}
+ #arena .arena-question p {font-size:14px;}
+ #arena [role=status] {margin:5px 0; font-size:14px;}
 }
 
 /* Tablet and desktop arena: scale the controls and content, not just the frame.
    Short touch-device landscape viewports retain the fullscreen phone rules. */
 @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (pointer: fine) {
  #arena {
-  width: min(90vw, 1200px); max-width: none;
-  height: 85vh; height: 85dvh; max-height: calc(100dvh - 24px);
+  width: min(94vw, 1500px); width: min(94vw, max(1280px, 150dvh), 1800px); max-width: none;
+  height: 92vh; height: 92dvh; max-height: calc(100dvh - 24px);
   padding: clamp(18px, 2.1vw, 36px);
   border-width: 8px; border-radius: 24px;
   overflow-x: hidden; overflow-y: auto;
   font-size: 18px;
  }
- #arena[open] {display: flex; flex-direction: column;}
- #arena > * {flex-shrink: 0;}
  #arena header {gap: 12px;}
  #arena .arena-brand {font-size: clamp(16px, 1.65vw, 23px); padding-left: 3em;}
  #arena header button {min-height: 52px; padding: 10px 16px; font-size: 18px;}
  #arena header button:last-child {width: 52px; flex: 0 0 52px; padding: 0; font-size: 26px;}
  #arena .arena-stats {font-size: clamp(13px, 1.25vw, 18px); margin: 14px 2px 8px; gap: 10px;}
  #arena .arena-track {height: 9px; margin: 0 2px 20px;}
- #arena > div:has(> .arena-question) {display: flex; flex: 1 0 auto; flex-direction: column; margin-bottom: 14px;}
  #arena .arena-question:has(.prism) {
   flex: 1 0 auto; min-height: clamp(150px, 20dvh, 220px);
   padding: 42px 6% 26px; box-sizing: border-box;
  }
  #arena .arena-question strong {font-size: clamp(12px, 1.05vw, 16px); padding: 7px 28px;}
- #arena h2 {font-size: clamp(28px, 2.5vw, 36px); line-height: 1.22; overflow-wrap: anywhere;}
+ #arena h2 {font-size: clamp(28px, min(3vw,4.3dvh), 48px); line-height: 1.22; overflow-wrap: anywhere;}
  #arena .arena-answers {gap: clamp(10px, 1.4vw, 20px); margin-top: 20px;}
  #arena .arena-answers button {
-  min-height: clamp(76px, 10dvh, 96px); font-size: clamp(20px, 1.7vw, 24px);
+  min-height: clamp(76px, 10dvh, 124px); font-size: clamp(20px, min(2vw,2.7dvh), 31px);
   line-height: 1.28; padding: 12px 16px; gap: 12px;
  }
- #arena p, #arena details, #arena [role=status] {font-size: 18px;}
+ #arena p, #arena details, #arena [role=status] {font-size:clamp(17px,2.1dvh,23px);}
  #arena .arena-tools {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;}
- #arena .arena-tools button {font-size: 17px; min-height: 52px; padding: 8px; white-space: normal;}
- #arena .arena-next {font-size: 22px; min-height: 60px;}
+ #arena .arena-tools button {font-size: clamp(16px,1.1vw,21px); min-height: 52px; padding: 8px; white-space: normal;}
+ #arena .arena-next {font-size: 22px; min-height: 56px;}
  #arena footer {margin-top: auto; padding-top: 12px; min-height: 44px; font-size: 16px;}
  #arena footer button {font-size: 16px; min-height: 44px;}
-}
-
-@media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (pointer: fine) {
  #arena footer > span {font-size: 16px;}
 }
 /* Give shorter laptop windows more height without scaling down text. */
 @media (min-width: 640px) and (max-height: 900px) and (pointer: fine) {
- #arena {height: 90vh; height: 90dvh; padding: clamp(16px, 1.5vw, 24px);}
+ #arena {height: 93vh; height: 93dvh; padding: clamp(16px, 1.5vw, 24px);}
  #arena .arena-stats {margin-top: 10px;}
  #arena .arena-track {margin-bottom: 14px;}
  #arena .arena-question:has(.prism) {min-height: clamp(132px, 17dvh, 180px); padding: 38px 6% 20px;}
  #arena .arena-answers {margin-top: 14px; gap: 12px;}
  #arena [role=status] {margin: 10px 0;}
- #arena > div:has(> .arena-question) {margin-bottom: 10px;}
+ #arena .arena-turn {margin-bottom: 10px;}
  #arena footer {padding-top: 8px;}
 }
 @media (min-width: 640px) and (max-height: 780px) and (pointer: fine) {
@@ -248,4 +276,87 @@ html:has(#arena[open]){overflow:hidden}
  #arena header button:last-child {width: 44px; flex-basis: 44px;}
  #arena .arena-answers button {min-height: 76px;}
  #arena .arena-next {min-height: 54px;}
+}
+
+@media (min-width: 560px) and (max-height: 500px) {
+ #arena {padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom));}
+ #arena .arena-stats {font-size:12px; margin:4px 0;}
+ #arena .arena-track {height:5px; margin-bottom:10px;}
+ #arena .arena-turn:has(.arena-answers) {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+  grid-template-rows:1fr; column-gap:16px; margin-bottom:6px;
+ }
+ #arena .arena-turn > :not(.arena-question,.arena-answers) {grid-column:1/-1;}
+ #arena .arena-question:has(.prism) {min-height:116px; padding:27px 6% 9px;}
+ #arena .arena-question strong {font-size:10px; padding:5px 10px; letter-spacing:.05em;}
+ #arena h2 {font-size:19px;}
+ #arena .arena-question p {font-size:14px; margin-block:4px;}
+ #arena .arena-answers {margin:0; gap:6px;}
+ #arena .arena-answers button {padding:6px; gap:6px; min-height:52px; font-size:15px;}
+ #arena [role=status] {margin:6px 0; font-size:15px;}
+ #arena footer {padding-top:4px; min-height:28px;}
+}
+
+/* Confirm only the current game's reset. Escape and the first button cancel. */
+#arena-confirm {
+ position:fixed; inset:0; margin:auto; box-sizing:border-box;
+ width:min(92vw,460px); max-width:none; max-height:94dvh; overflow:auto;
+ padding:clamp(18px,4vw,32px); text-align:center; color:var(--color-white,#fff);
+ font:500 16px/1.5 system-ui; background:linear-gradient(145deg,var(--color-navy,#123a63),#06122a 75%);
+ border:1px solid var(--color-ai,#4da3e6); border-radius:22px;
+ box-shadow:0 24px 80px #0009, inset 0 0 28px #007dd72b;
+}
+#arena-confirm::backdrop {background:#020919bd; backdrop-filter:blur(5px)}
+#arena-confirm svg {color:#6be8ff; width:36px; height:36px; margin:0 auto 12px}
+#arena-confirm h2 {font:bold 25px/1.2 system-ui; margin:0; color:inherit}
+#arena-confirm p {margin:12px 0 24px; color:#d3dff1}
+#arena-confirm > div {display:flex; gap:10px; flex-wrap:wrap}
+#arena-confirm button {flex:1 1 auto; min-height:48px; padding:10px; border-radius:12px; font:700 15px system-ui; cursor:pointer; color:inherit; background:#10264a; border:1px solid #699bc3}
+#arena-confirm button:last-child {background:var(--color-primary,#2563a6); border-color:var(--color-ai,#4da3e6)}
+#arena-confirm button:is(:focus-visible,:hover) {outline:2px solid #6be8ff; outline-offset:2px}
+
+/* Animate the result once, with static color and text when motion is reduced. */
+#arena .arena-burst {position:absolute; inset:50% auto auto 50%; pointer-events:none}
+#arena .arena-burst i {position:absolute; width:7px; height:15px; border-radius:3px; opacity:0; background:var(--gold)}
+#arena .arena-burst i:nth-child(3n) {background:var(--cyan)}
+#arena .arena-burst i:nth-child(3n + 2) {background:currentColor; height:8px; border-radius:50%}
+@media (prefers-reduced-motion:no-preference) {
+ #arena[open], #arena-confirm[open] {animation:arenaEnter .36s cubic-bezier(.2,.8,.2,1)}
+ #arena .arena-brand i {animation:arenaGlow 2.4s infinite alternate}
+ #arena .arena-turn .arena-question, #arena .arena-complete {animation:arenaEnter .45s ease-out}
+ #arena .arena-answers {animation:arenaDeal .43s ease-out}
+ #arena .arena-answers button.yes {animation:arenaReward .72s ease-out}
+ #arena .arena-answers button.yes::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(105deg,transparent 33%,#afffe663,transparent 67%);
+  animation:arenaSweep .76s ease-out both;
+ }
+ #arena .arena-answers button.no {animation:arenaShake .48s ease-out}
+ #arena .arena-stats b, #arena .arena-stats span:last-child {animation:arenaPop .58s ease-out}
+ #arena .arena-win > span:first-child, #arena .arena-miss > span {animation:arenaPop .54s ease-out}
+ #arena .arena-burst i {animation:arenaBurst .86s ease-out}
+ #arena .arena-next {animation:arenaDeal .34s ease-out}
+}
+@keyframes arenaEnter {
+ from {opacity:.25; transform:translateY(18px) scale(.955)}
+ 68% {opacity:1; transform:translateY(-2px) scale(1.006)}
+}
+@keyframes arenaDeal {from {opacity:.3; transform:translateY(16px)}}
+@keyframes arenaGlow {to {box-shadow:0 0 22px #833dff,0 0 32px #3478ff}}
+@keyframes arenaReward {
+ 28% {transform:scale(1.022); box-shadow:0 0 27px #23ffc0aa,inset 0 0 24px #23ffc04d}
+ 62% {transform:scale(.994)}
+}
+@keyframes arenaSweep {from {transform:translateX(-90%)} to {transform:translateX(90%)}}
+@keyframes arenaShake {
+ 14%,42% {transform:translateX(-7px)}
+ 28%,56% {transform:translateX(7px)}
+ 70% {transform:translateX(-3px)}
+ 84% {transform:translateX(3px)}
+}
+@keyframes arenaPop {from {transform:scale(.72)} 42% {transform:scale(1.14); filter:brightness(1.35)}}
+@keyframes arenaBurst {
+ 0% {opacity:0; transform:rotate(var(--angle)) translateY(-1.3rem) scale(.25)}
+ 22%,56% {opacity:1}
+ 100% {opacity:0; transform:rotate(var(--angle)) translateY(clamp(-136px,-33vw,-90px)) scale(.68)}
 }
