@@ -5,7 +5,7 @@ import AppleSubscriptionPlans from './AppleSubscriptionPlans.jsx';
 import {withDeadline} from '../../../shared/async-deadline.mjs';
 import StripeCheckoutReturn from './StripeCheckoutReturn.jsx';
 import {billingErrorMessage} from "./billingMessages.mjs";
-import {authCallbackKind} from '../../../shared/authentication/callback.mjs';
+import {authCallbackKind,normalizeWebAuthCallback} from '../../../shared/authentication/callback.mjs';
 import {checkoutReturnUrl,readCheckoutIntent,clearCheckoutIntent,guestCheckoutId,rememberGuestCheckout,pendingGuestCheckout,resumeGuestCheckout} from "./checkoutIntent.mjs";
 import {App as NativeApp} from '@capacitor/app';
 import {accountStorage,clearLegacyBrowserSession,lastAccountEmail,rememberAccountEmail} from "./accountStorage.js";
@@ -96,7 +96,10 @@ function signedInRoute(authCallback, restoredUserId) {
   }
 
 export function AccountProvider({ children }) {
-  const [authCallback] = useState(() => authCallbackKind(window.location));
+  const [authCallback] = useState(() => {
+    if(!Capacitor.isNativePlatform())normalizeWebAuthCallback(window);
+    return authCallbackKind(window.location);
+  });
   const [signInError,setSignInError] = useState(authCallback==='error');
   useEffect(() => { if (signInError) window.location.hash = '/account'; }, [signInError]);
   const [client, setClient] = useState(() => createAccountClient(browserSupabaseUrl, browserSupabaseKey));
