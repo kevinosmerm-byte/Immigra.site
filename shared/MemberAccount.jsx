@@ -62,22 +62,31 @@ export function MemberProfile({language='es'}){
  async function save(e){e.preventDefault();if(busy)return;setBusy(true);setMessage('');try{const r=await api('/api/account/member-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:profile.name,avatar:profile.avatar})});if(!r.ok)throw Error();const data=await r.json();setProfile(p=>({...p,...data}));setMessage(t('Perfil guardado.','Profile saved.'));}catch{setMessage(t('No pudimos guardar. Inténtalo otra vez.','Could not save. Try again.'));}finally{setBusy(false);}}
  async function submitFeedback(e){e.preventDefault();if(feedbackBusy)return;setFeedbackBusy(true);setFeedbackMessage('');try{reportId.current??=crypto.randomUUID();const r=await api('/api/ai-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reportId:reportId.current,category,module:'general',locale:es?'es':'en',note,includeResponse:false,responseExcerpt:''})});if(!r.ok)throw Error();setFeedbackMessage(t('Recibimos tu mensaje. ¡Gracias!','Your message was received. Thank you!'));setNote('');reportId.current=null;}catch{setFeedbackMessage(t('No se pudo enviar. Conservamos tu texto para reintentar.','Could not send. Your text remains here to retry.'));}finally{setFeedbackBusy(false);}}
  return <section className="member-account member-profile" aria-labelledby="member-profile-title">
+  <div className="member-profile-details">
   <h2 id="member-profile-title">{t('Mi perfil','My profile')}</h2>
   <p>{session.user.email}</p>
-  {loadError?<p role="alert">{t('No pudimos cargar tu perfil.','Could not load your profile.')}</p>:!profile?<p role="status">{t('Cargando perfil…','Loading profile…')}</p>:<form onSubmit={save}>
+  {loadError?<p role="alert">{t('No pudimos cargar tu perfil.','Could not load your profile.')}</p>:!profile?<p role="status">{t('Cargando perfil…','Loading profile…')}</p>:<form className="member-profile-form" onSubmit={save}>
    <div className="member-avatar">{profile.avatar?<img src={profile.avatar} alt={t('Tu foto de perfil','Your profile photo')}/>:<span aria-hidden="true">{(profile.name||session.user.email||'?')[0].toUpperCase()}</span>}</div>
+   <div className="member-profile-fields">
    <label>{t('Nombre visible','Display name')}<input maxLength={60} value={profile.name} onChange={e=>setProfile(p=>({...p,name:e.target.value}))} disabled={busy}/></label>
    <label>{t('Foto de perfil (JPG, PNG o WebP)','Profile photo (JPG, PNG or WebP)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);setMessage('');try{const avatar=await resizedPhoto(file);setProfile(p=>({...p,avatar}));}catch{setMessage(t('No pudimos cargar esa imagen. Elige otra de hasta 10 MB.','Could not load that image. Choose another up to 10 MB.'));}finally{setBusy(false);}}}/></label>
+   </div>
+   <div className="member-profile-actions">
    {profile.avatar&&<button className="member-secondary" type="button" disabled={busy} onClick={()=>setProfile(p=>({...p,avatar:''}))}>{t('Quitar foto','Remove photo')}</button>}
    <button type="submit" disabled={busy}>{t('Guardar perfil','Save profile')}</button>
+   </div>
   </form>}
   <button type="button" className="member-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await requestPasswordReset(session.user.email);setMessage(t('Revisa tu correo para establecer o cambiar tu contraseña.','Check your email to set or change your password.'));}catch{setMessage(t('No pudimos enviar el enlace.','Could not send the link.'));}finally{setBusy(false);}}}>{t('Cambiar contraseña','Change password')}</button>
   {message&&<p role="status" className="member-status">{message}</p>}
-  <hr/><h2>{t('Sugerencias y comentarios','Suggestions and comments')}</h2>
+  </div>
+  <hr className="member-profile-divider"/>
+  <div className="member-profile-feedback">
+  <h2>{t('Sugerencias y comentarios','Suggestions and comments')}</h2>
   <p>{t('Tu mensaje llegará de forma privada al administrador. No se publica y se elimina periódicamente después de 30 días. Evita incluir información migratoria o personal.','Your message is sent privately to the administrator. It is not published and is periodically deleted after 30 days. Avoid including immigration or personal information.')}</p>
   <form onSubmit={submitFeedback}><label>{t('Tipo de mensaje','Message type')}<select value={category} onChange={e=>{setCategory(e.target.value);reportId.current=null;}}><option value="suggestion">{t('Sugerencia','Suggestion')}</option><option value="comment">{t('Comentario','Comment')}</option></select></label><label>{t('Tu mensaje','Your message')}<textarea required maxLength={1000} rows={4} value={note} onChange={e=>{setNote(e.target.value);reportId.current=null;}} disabled={feedbackBusy}/></label><button disabled={feedbackBusy||!note.trim()}>{feedbackBusy?t('Enviando…','Sending…'):t('Enviar mensaje','Send message')}</button></form>
   {feedbackMessage&&<p role="status" className="member-status">{feedbackMessage}</p>}
-  {profile?.feedbackOwner&&<><hr/><h2>{t('Bandeja privada de IMMIGRA','IMMIGRA private inbox')}</h2><button type="button" onClick={async()=>{try{const r=await api('/api/account/member-feedback');if(!r.ok)throw Error();setFeedback((await r.json()).items);}catch{setFeedbackMessage(t('No pudimos cargar los mensajes.','Could not load messages.'));}}}>{t('Actualizar mensajes','Refresh messages')}</button>{feedback&&(!feedback.length?<p>{t('No hay mensajes recientes.','No recent messages.')}</p>:<ul className="member-feedback-list">{feedback.map(item=><li key={item.reportId}><strong>{item.category==='suggestion'?t('Sugerencia','Suggestion'):t('Comentario','Comment')}</strong><time>{new Date(item.createdAt).toLocaleString(es?'es-US':'en-US')}</time><p>{item.note}</p></li>)}</ul>)}</>}
+  </div>
+  {profile?.feedbackOwner&&<div className="member-profile-inbox"><hr/><h2>{t('Bandeja privada de IMMIGRA','IMMIGRA private inbox')}</h2><button type="button" onClick={async()=>{try{const r=await api('/api/account/member-feedback');if(!r.ok)throw Error();setFeedback((await r.json()).items);}catch{setFeedbackMessage(t('No pudimos cargar los mensajes.','Could not load messages.'));}}}>{t('Actualizar mensajes','Refresh messages')}</button>{feedback&&(!feedback.length?<p>{t('No hay mensajes recientes.','No recent messages.')}</p>:<ul className="member-feedback-list">{feedback.map(item=><li key={item.reportId}><strong>{item.category==='suggestion'?t('Sugerencia','Suggestion'):t('Comentario','Comment')}</strong><time>{new Date(item.createdAt).toLocaleString(es?'es-US':'en-US')}</time><p>{item.note}</p></li>)}</ul>)}</div>}
  </section>;
 }
 
