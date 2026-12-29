@@ -9,13 +9,13 @@ function fixture(href='https://immigra.site/#/account'){
  return {dependencies,assigned:()=>assigned,settingsCalls:()=>settingsCalls,oauthCalls:()=>oauthCalls};
 }
 test('web Google OAuth uses the existing provider, account return and a trusted authorization URL',async()=>{
- const f=fixture();await startGoogleOAuth(f.dependencies);assert.equal(f.assigned(),'https://project.supabase.co/auth/v1/authorize?provider=google');assert.equal(f.settingsCalls(),1);assert.deepEqual(f.oauthCalls()[0],{provider:'google',options:{redirectTo:'https://immigra.site/#/account',skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});
+ const f=fixture();await startGoogleOAuth(f.dependencies);assert.equal(f.assigned(),'https://project.supabase.co/auth/v1/authorize?provider=google');assert.equal(f.settingsCalls(),1);assert.deepEqual(f.oauthCalls()[0],{provider:'google',options:{redirectTo:'https://immigra.site/',skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});
 });
 test('post-payment Google sign-in preserves the purchase reference and never starts a second checkout',async()=>{
- const f=fixture('https://immigra.site/?guest_checkout=return&session_id=cs_test_GuestCheckout123#/account');await startGoogleOAuth(f.dependencies);const redirect=new URL(f.oauthCalls()[0].options.redirectTo);assert.equal(redirect.searchParams.get('session_id'),'cs_test_GuestCheckout123');assert.equal(redirect.searchParams.get('guest_checkout'),'return');assert.equal(redirect.searchParams.has('checkout'),false);
+ const f=fixture('https://immigra.site/?guest_checkout=return&session_id=cs_test_GuestCheckout123#/account');await startGoogleOAuth(f.dependencies);const redirect=new URL(f.oauthCalls()[0].options.redirectTo);assert.equal(redirect.searchParams.get('session_id'),'cs_test_GuestCheckout123');assert.equal(redirect.searchParams.get('guest_checkout'),'return');assert.equal(redirect.searchParams.has('checkout'),false);assert.equal(redirect.hash,'');
 });
 test('an explicitly selected plan survives Google authentication',async()=>{
- const f=fixture('https://immigra.site/?checkout=annual#/account');await startGoogleOAuth(f.dependencies);assert.equal(new URL(f.oauthCalls()[0].options.redirectTo).searchParams.get('checkout'),'annual');
+ const f=fixture('https://immigra.site/?checkout=annual#/account');await startGoogleOAuth(f.dependencies);const redirect=new URL(f.oauthCalls()[0].options.redirectTo);assert.equal(redirect.searchParams.get('checkout'),'annual');assert.equal(redirect.hash,'');
 });
 test('disabled Google and provider lookup failures stay in the app without OAuth or navigation',async()=>{
  for(const request of [async()=>({ok:true,json:async()=>({external:{google:false}})}),async()=>({ok:false}),async()=>{throw Error('network/private detail');}]){
