@@ -181,7 +181,7 @@ html[data-experience=web] .member-auth-modal button{
   text-align:center!important;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative;
   transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important;
 }
-html[data-experience=web] :is(#root #main .platform-account,#root #main .platform-shared-tools:has(.member-profile),.member-auth-modal) :is(.member-account form button[type=submit],.member-account form button:not([type]),.member-account>button:not(.member-secondary),.member-account button[aria-pressed=true],.account-billing-manage),
+html[data-experience=web] :is(#root #main .platform-account,#root #main .platform-shared-tools:has(.member-profile),.member-auth-modal) :is(.member-account form button[type=submit],.member-account form button:not([type]),.member-account>button:not(.member-secondary),.member-account button[aria-pressed=true],.member-profile-tab[aria-expanded=true],.account-billing-manage),
 html[data-experience=web] .member-auth-modal :is(form button[type=submit],button[aria-pressed=true]){
   --account-control-bg:var(--account-button-selected);
   --account-control-text:var(--account-button-active-ink);
@@ -246,7 +246,7 @@ html[data-experience=web][data-reduce-motion=true] .member-auth-modal button{tra
  html[data-experience=web] .member-auth-modal button{
    background:ButtonFace!important;color:ButtonText!important;-webkit-text-fill-color:ButtonText!important;border:1px solid ButtonText!important;box-shadow:none!important
  }
- html[data-experience=web] :is(#root #main .platform-account,#root #main .platform-shared-tools:has(.member-profile),.member-auth-modal) button[aria-pressed=true],
+ html[data-experience=web] :is(#root #main .platform-account,#root #main .platform-shared-tools:has(.member-profile),.member-auth-modal) button:is([aria-pressed=true],.member-profile-tab[aria-expanded=true]),
  html[data-experience=web] .member-auth-modal button[aria-pressed=true]{border:2px solid Highlight!important}
 }
 

@@ -1,7 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import {useAccount} from '../modules/citizenship/src/accountContext.js';
 import GoogleSignInButton from '../modules/citizenship/src/GoogleSignInButton.jsx';
 import './design-system/member-account.css';
+import {GlassIcon} from './design-system/Glass.jsx';
 export function MemberAuth({language='es',modalRef,embedded,onClose}){
  const {webTrialAccess,webFreeAccess,signUpWithPassword,signInWithPassword,requestPasswordReset,sendMagicLink,session,signOut}=useAccount();
  const es=language==='es',t=(a,b)=>es?a:b;
@@ -51,22 +52,36 @@ async function resizedPhoto(file){
  const image=await createImageBitmap(file);
  try{const canvas=document.createElement('canvas');canvas.width=canvas.height=240;const side=Math.min(image.width,image.height);canvas.getContext('2d').drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,240,240);const photo=canvas.toDataURL('image/jpeg',.75);if(photo.length>87000)throw Error('Image too large');return photo;}finally{image.close();}
 }
-export function MemberProfile({language='es'}){
- const {session,requestPasswordReset}=useAccount();
+// Disclosures keep form drafts mounted while the visible panel changes.
+export function MemberProfileTabs({sections,language}){
+ const group=useId(),[expanded,setExpanded]=useState(null);
+ return <>
+  <nav className="member-profile-tabs" aria-label={language==='es'?'Opciones del perfil':'Profile options'}>
+   {sections.map(({id,title,hint,icon})=><button key={id} type="button" className="member-profile-tab" id={group+'-tab-'+id} aria-expanded={expanded===id} aria-controls={group+'-panel-'+id} onClick={()=>setExpanded(current=>current===id?null:id)}>
+    <span className="member-tab-icon" aria-hidden="true"><GlassIcon name={icon}/></span><span className="member-tab-text"><strong>{title}</strong><small>{hint}</small></span><svg className="member-tab-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+   </button>)}
+  </nav>
+  {sections.map(({id,content})=><div key={id} className="member-profile-panel" id={group+'-panel-'+id} role="region" aria-labelledby={group+'-tab-'+id} hidden={expanded!==id}>{content}</div>)}
+ </>;
+}
+
+export function MemberProfile({language='es',subscription,aiUsage,management,headingId='member-profile-title'}){
+ const {session,requestPasswordReset,usage,webFreeAccess,webTrialAccess}=useAccount();
  const es=language==='es',t=(a,b)=>es?a:b,token=session?.access_token;
  const [profile,setProfile]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[loadError,setLoadError]=useState(false),[note,setNote]=useState(''),[category,setCategory]=useState('suggestion'),[feedback,setFeedback]=useState(null),[feedbackMessage,setFeedbackMessage]=useState(''),[feedbackBusy,setFeedbackBusy]=useState(false);
+ const [passwordMessage,setPasswordMessage]=useState(''),[inboxMessage,setInboxMessage]=useState('');
  const reportId=useRef(null);
  const api=(path,options={})=>fetch(path,{...options,headers:{Authorization:'Bearer '+token,...options.headers},cache:'no-store',signal:AbortSignal.timeout(15000)});
  useEffect(()=>{let active=true;if(!token||session.isEmailTrial)return;api('/api/account/member-profile').then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(active)setProfile(data);}).catch(()=>{if(active)setLoadError(true);});return()=>{active=false;};},[token,session?.user?.id,session?.isEmailTrial]);
  if(!token||session?.isEmailTrial)return <p><a href="#/account">{t('Inicia sesión para administrar tu perfil.','Sign in to manage your profile.')}</a></p>;
  async function save(e){e.preventDefault();if(busy)return;setBusy(true);setMessage('');try{const r=await api('/api/account/member-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:profile.name,avatar:profile.avatar})});if(!r.ok)throw Error();const data=await r.json();setProfile(p=>({...p,...data}));setMessage(t('Perfil guardado.','Profile saved.'));}catch{setMessage(t('No pudimos guardar. Inténtalo otra vez.','Could not save. Try again.'));}finally{setBusy(false);}}
  async function submitFeedback(e){e.preventDefault();if(feedbackBusy)return;setFeedbackBusy(true);setFeedbackMessage('');try{reportId.current??=crypto.randomUUID();const r=await api('/api/ai-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reportId:reportId.current,category,module:'general',locale:es?'es':'en',note,includeResponse:false,responseExcerpt:''})});if(!r.ok)throw Error();setFeedbackMessage(t('Recibimos tu mensaje. ¡Gracias!','Your message was received. Thank you!'));setNote('');reportId.current=null;}catch{setFeedbackMessage(t('No se pudo enviar. Conservamos tu texto para reintentar.','Could not send. Your text remains here to retry.'));}finally{setFeedbackBusy(false);}}
- return <section className="member-account member-profile" aria-labelledby="member-profile-title">
-  <div className="member-profile-details">
-  <h2 id="member-profile-title">{t('Mi perfil','My profile')}</h2>
-  <p>{session.user.email}</p>
+ const metadataName=typeof session.user.user_metadata?.full_name==='string'?session.user.user_metadata.full_name.trim():'';
+ const displayName=profile?.name?.trim()||metadataName||t('Mi perfil','My profile');
+ const accessLabel=usage?.tier==='pro'?'IMMIGRA PRO':webFreeAccess?t('Acceso gratuito','Free access'):usage?.access?.status==='trial_active'&&Number.isFinite(usage.access.remainingDays)?t(`Prueba · ${usage.access.remainingDays} días restantes`,`Trial · ${usage.access.remainingDays} days left`):usage?.access?.status==='trial_expired'?t('Prueba finalizada','Trial ended'):usage?.access?.status==='subscription_required'?t('Activa tu prueba','Start your trial'):usage?t('Mi cuenta','My account'):t('Consultando acceso…','Checking access…');
+ const sections=[
+  {id:'personal',title:t('Editar perfil','Edit profile'),hint:t('Nombre y foto','Name and photo'),icon:'◎',content:<div className="member-profile-details">
   {loadError?<p role="alert">{t('No pudimos cargar tu perfil.','Could not load your profile.')}</p>:!profile?<p role="status">{t('Cargando perfil…','Loading profile…')}</p>:<form className="member-profile-form" onSubmit={save}>
-   <div className="member-avatar">{profile.avatar?<img src={profile.avatar} alt={t('Tu foto de perfil','Your profile photo')}/>:<span aria-hidden="true">{(profile.name||session.user.email||'?')[0].toUpperCase()}</span>}</div>
    <div className="member-profile-fields">
    <label>{t('Nombre visible','Display name')}<input maxLength={60} value={profile.name} onChange={e=>setProfile(p=>({...p,name:e.target.value}))} disabled={busy}/></label>
    <label>{t('Foto de perfil (JPG, PNG o WebP)','Profile photo (JPG, PNG or WebP)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setBusy(true);setMessage('');try{const avatar=await resizedPhoto(file);setProfile(p=>({...p,avatar}));}catch{setMessage(t('No pudimos cargar esa imagen. Elige otra de hasta 10 MB.','Could not load that image. Choose another up to 10 MB.'));}finally{setBusy(false);}}}/></label>
@@ -76,17 +91,34 @@ export function MemberProfile({language='es'}){
    <button type="submit" disabled={busy}>{t('Guardar perfil','Save profile')}</button>
    </div>
   </form>}
-  <button type="button" className="member-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await requestPasswordReset(session.user.email);setMessage(t('Revisa tu correo para establecer o cambiar tu contraseña.','Check your email to set or change your password.'));}catch{setMessage(t('No pudimos enviar el enlace.','Could not send the link.'));}finally{setBusy(false);}}}>{t('Cambiar contraseña','Change password')}</button>
+
   {message&&<p role="status" className="member-status">{message}</p>}
-  </div>
-  <hr className="member-profile-divider"/>
-  <div className="member-profile-feedback">
-  <h2>{t('Sugerencias y comentarios','Suggestions and comments')}</h2>
+  </div>},
+  ...(subscription?[{id:'subscription',title:t('Suscripción','Subscription'),hint:accessLabel,icon:'♔',content:subscription}]:[]),
+  ...(aiUsage?[{id:'usage',title:t('Mi actividad de IA','My AI activity'),hint:t('Uso y límites','Usage and limits'),icon:'▥',content:aiUsage}]:[]),
+  {id:'security',title:t('Cuenta y seguridad','Account and security'),hint:t('Contraseña, privacidad y acceso','Password, privacy and access'),icon:'♧',content:<div className="member-profile-security">
+  <button type="button" className="member-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await requestPasswordReset(session.user.email);setPasswordMessage(t('Revisa tu correo para establecer o cambiar tu contraseña.','Check your email to set or change your password.'));}catch{setPasswordMessage(t('No pudimos enviar el enlace.','Could not send the link.'));}finally{setBusy(false);}}}>{t('Cambiar contraseña','Change password')}</button>
+  {passwordMessage&&<p role="status" className="member-status">{passwordMessage}</p>}
+  {management}
+  </div>},
+  {id:'feedback',title:t('Comentarios y sugerencias','Comments and suggestions'),hint:t('Escríbenos en privado','Write to us privately'),icon:'♬',content:<div className="member-profile-feedback">
   <p>{t('Tu mensaje llegará de forma privada al administrador. No se publica y se elimina periódicamente después de 30 días. Evita incluir información migratoria o personal.','Your message is sent privately to the administrator. It is not published and is periodically deleted after 30 days. Avoid including immigration or personal information.')}</p>
   <form onSubmit={submitFeedback}><label>{t('Tipo de mensaje','Message type')}<select value={category} onChange={e=>{setCategory(e.target.value);reportId.current=null;}}><option value="suggestion">{t('Sugerencia','Suggestion')}</option><option value="comment">{t('Comentario','Comment')}</option></select></label><label>{t('Tu mensaje','Your message')}<textarea required maxLength={1000} rows={4} value={note} onChange={e=>{setNote(e.target.value);reportId.current=null;}} disabled={feedbackBusy}/></label><button disabled={feedbackBusy||!note.trim()}>{feedbackBusy?t('Enviando…','Sending…'):t('Enviar mensaje','Send message')}</button></form>
   {feedbackMessage&&<p role="status" className="member-status">{feedbackMessage}</p>}
-  </div>
-  {profile?.feedbackOwner&&<div className="member-profile-inbox"><hr/><h2>{t('Bandeja privada de IMMIGRA','IMMIGRA private inbox')}</h2><button type="button" onClick={async()=>{try{const r=await api('/api/account/member-feedback');if(!r.ok)throw Error();setFeedback((await r.json()).items);}catch{setFeedbackMessage(t('No pudimos cargar los mensajes.','Could not load messages.'));}}}>{t('Actualizar mensajes','Refresh messages')}</button>{feedback&&(!feedback.length?<p>{t('No hay mensajes recientes.','No recent messages.')}</p>:<ul className="member-feedback-list">{feedback.map(item=><li key={item.reportId}><strong>{item.category==='suggestion'?t('Sugerencia','Suggestion'):t('Comentario','Comment')}</strong><time>{new Date(item.createdAt).toLocaleString(es?'es-US':'en-US')}</time><p>{item.note}</p></li>)}</ul>)}</div>}
+  </div>},
+  ...(profile?.feedbackOwner?[{id:'inbox',title:t('Bandeja privada','Private inbox'),hint:t('Mensajes de usuarios','User messages'),icon:'▤',content:<div className="member-profile-inbox"><button type="button" onClick={async()=>{try{const r=await api('/api/account/member-feedback');if(!r.ok)throw Error();setFeedback((await r.json()).items);}catch{setInboxMessage(t('No pudimos cargar los mensajes.','Could not load messages.'));}}}>{t('Actualizar mensajes','Refresh messages')}</button>{feedback&&(!feedback.length?<p>{t('No hay mensajes recientes.','No recent messages.')}</p>:<ul className="member-feedback-list">{feedback.map(item=><li key={item.reportId}><strong>{item.category==='suggestion'?t('Sugerencia','Suggestion'):t('Comentario','Comment')}</strong><time>{new Date(item.createdAt).toLocaleString(es?'es-US':'en-US')}</time><p>{item.note}</p></li>)}</ul>)}{inboxMessage&&<p role="alert" className="member-status">{inboxMessage}</p>}</div>}]:[])
+ ];
+ return <section className="member-account member-profile member-profile-social" aria-labelledby={headingId}>
+  <header className="member-profile-hero">
+   <div className="member-profile-cover" aria-hidden="true"><span>IMMIGRA</span></div>
+   <div className="member-profile-identity">
+    <div className="member-avatar">{profile?.avatar?<img src={profile.avatar} alt={t('Tu foto de perfil','Your profile photo')}/>:<span aria-hidden="true">{(profile?.name||session.user.email||'?')[0].toUpperCase()}</span>}</div>
+    <div className="member-profile-identity-text"><span className="member-eyebrow">{t('MI CUENTA','MY ACCOUNT')}</span><h1 id={headingId}>{displayName}</h1><p>{session.user.email}</p></div>
+    <span className="member-profile-badge">{accessLabel}</span>
+   </div>
+  </header>
+  <MemberProfileTabs sections={sections} language={language}/>
+  {!subscription&&webTrialAccess&&<a className="member-profile-account-link" href="#/account">{t('Ver suscripción y acceso','View subscription and access')}</a>}
  </section>;
 }
 

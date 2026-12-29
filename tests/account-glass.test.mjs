@@ -29,15 +29,27 @@ test('account layouts align actions and retain a distinct plan selector',()=>{
  assert.match(google,/onClick=\{signIn\}/);
 });
 
-test('desktop account and profile use horizontal grids without changing native or narrow-screen layout',()=>{
+test('private profile uses a compact accessible disclosure dashboard with responsive controls',()=>{
  const css=read('shared/design-system/member-account.css');
- const dashboard=css.slice(css.indexOf('/* Web profile dashboard:'));
- assert.match(dashboard,/@media\(min-width:960px\)/);
- assert.match(dashboard,/html\[data-experience=web\][^\n]*\.member-profile\{\s*width:100%;max-width:none;margin:0;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(dashboard,/\.account-management-grid\{\s*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
- assert.match(dashboard,/\.member-profile-inbox\{grid-column:1\/-1\}/);
+ const dashboard=css.slice(css.indexOf('/* Social-style private account:'));
+ assert.match(dashboard,/\.member-profile-tabs\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(dashboard,/@media\(max-width:740px\)\{\s*\.member-profile-tabs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(dashboard,/\.member-profile-panel\[hidden\]\{display:none!important\}/);
+ assert.match(dashboard,/#root:has\(#main \.account-social-sheet\) citizenship-companion\.platform-study-companion\{display:none!important\}/);
  const component=read('shared/MemberAccount.jsx');
- for(const section of ['member-profile-details','member-profile-feedback','member-profile-inbox','member-profile-fields','member-profile-actions'])assert.ok(component.includes(section));
+ assert.match(component,/\[expanded,setExpanded\]=useState\(null\)/);
+ assert.match(component,/aria-expanded=\{expanded===id\}/);
+ assert.match(component,/aria-controls=\{group\+'-panel-'\+id\}/);
+ assert.match(component,/hidden=\{expanded!==id\}/);
+ assert.match(component,/current===id\?null:id/);
+ for(const section of ['personal','subscription','usage','security','feedback','inbox'])assert.ok(component.includes(`id:'${section}'`));
+ assert.match(component,/profile\?\.feedbackOwner\?\[/);
  assert.match(component,/className="member-profile-form" onSubmit=\{save\}/);
  assert.match(component,/<form onSubmit=\{submitFeedback\}>/);
+ const account=read('modules/citizenship/src/Account.jsx');
+ assert.match(account,/compactWebAccount=Boolean\(embedded&&session&&!session.isEmailTrial&&!Capacitor.isNativePlatform\(\)\)/);
+ assert.match(account,/management=\{managementSection\}/);
+ assert.match(account,/deleteConfirmation !== "DELETE" \|\| deleting/);
+ assert.match(read('src/main.jsx'),/page==='profile'&&isNativeExperience/);
+ assert.match(read('src/main.jsx'),/page==='account'\|\|page==='profile'/);
 });

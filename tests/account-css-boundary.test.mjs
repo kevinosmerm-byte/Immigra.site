@@ -28,7 +28,7 @@ test('account companion flow is web-route scoped and cleans up automatically on 
  const css=readFileSync(new URL('../shared/design-system/email-trial-account.css',import.meta.url),'utf8');
  assert.match(css,/html\[data-experience="web"\] #root:has\(#main \.platform-account\) citizenship-companion\.platform-study-companion \{ position: relative; display: block; inset: auto; z-index: auto;/);
  const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
- assert.match(main,/page==='account'\?<div className="citizenship-surface platform-account/);
+ assert.match(main,/\(page==='account'\|\|page==='profile'\)\?<div className="citizenship-surface platform-account/);
  const global=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
  assert.match(global,/citizenship-companion\.platform-study-companion \{\s*position: fixed;/);
  assert.match(global,/citizenship-companion\.platform-study-companion\[hidden\] \{ display: none !important; \}/);
