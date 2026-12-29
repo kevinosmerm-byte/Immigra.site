@@ -28,3 +28,16 @@ test('account layouts align actions and retain a distinct plan selector',()=>{
  assert.match(google,/accountGlass\?"member-google-action"/);
  assert.match(google,/onClick=\{signIn\}/);
 });
+
+test('desktop account and profile use horizontal grids without changing native or narrow-screen layout',()=>{
+ const css=read('shared/design-system/member-account.css');
+ const dashboard=css.slice(css.indexOf('/* Web profile dashboard:'));
+ assert.match(dashboard,/@media\(min-width:960px\)/);
+ assert.match(dashboard,/html\[data-experience=web\][^\n]*\.member-profile\{\s*width:100%;max-width:none;margin:0;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(dashboard,/\.account-management-grid\{\s*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(dashboard,/\.member-profile-inbox\{grid-column:1\/-1\}/);
+ const component=read('shared/MemberAccount.jsx');
+ for(const section of ['member-profile-details','member-profile-feedback','member-profile-inbox','member-profile-fields','member-profile-actions'])assert.ok(component.includes(section));
+ assert.match(component,/className="member-profile-form" onSubmit=\{save\}/);
+ assert.match(component,/<form onSubmit=\{submitFeedback\}>/);
+});

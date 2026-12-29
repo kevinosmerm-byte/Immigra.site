@@ -21,3 +21,46 @@ html[data-experience=web] #root #main .platform-account .account-billing-manage{
  html[data-experience=web] :is(.platform-account,.member-auth-modal) .member-plan-grid,
  html[data-experience=web] .member-auth-modal .member-plan-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Web profile dashboard: horizontal on spacious screens, stacked on phones. */
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-details,
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-feedback,
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-inbox,
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-fields,
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-actions{
+ display:grid;gap:14px;min-width:0;align-content:start
+}
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-details>.member-secondary{margin-top:auto!important}
+html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile input[type=file]{min-width:0;max-width:100%}
+@media(min-width:700px){
+ html[data-experience=web] #root #main .platform-account .member-auth .member-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:960px){
+ html[data-experience=web] #root #main .platform-account .account-page>.account-sheet{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start
+ }
+ html[data-experience=web] #root #main .platform-account .account-sheet>*{grid-column:1/-1;min-width:0}
+ html[data-experience=web] #root #main .platform-account .account-sheet>:is(.account-overview,.account-usage-summary,.account-pricing,.account-management){margin:0}
+ html[data-experience=web] #root #main .platform-account .account-sheet:has(>.account-usage-summary):has(>[aria-labelledby=member-plan-title])>.account-usage-summary{grid-column:1}
+ html[data-experience=web] #root #main .platform-account .account-sheet:has(>.account-usage-summary)>[aria-labelledby=member-plan-title]{
+  grid-column:2;width:100%;max-width:none;margin:0
+ }
+ html[data-experience=web] #root #main .platform-account .account-sheet:has(>[aria-labelledby=member-plan-title]) .account-usage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile{
+  width:100%;max-width:none;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start
+ }
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-divider{display:none}
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-feedback{border-inline-start:1px solid var(--liquid-border,#d7e3f7);padding-inline-start:24px}
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile-inbox{grid-column:1/-1}
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile .member-profile-form{
+  grid-template-columns:92px minmax(0,1fr);align-items:start
+ }
+ html[data-experience=web] #root #main :is(.platform-account,.platform-shared-tools) .member-profile .member-profile-actions{
+  grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))
+ }
+ html[data-experience=web] #root #main .platform-account .account-management-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));max-width:none
+ }
+ html[data-experience=web] #root #main .platform-account .account-management-grid>[role=alert]{grid-column:1/-1}
+ html[data-experience=web] #root #main .platform-account .account-delete-actions{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+}
