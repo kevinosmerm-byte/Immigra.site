@@ -14,6 +14,7 @@ export default function PlatformHome({game,language,onStartN400Interview,onStart
   ['N-400',t('Entrevista N-400','N-400 interview'),t('Repasa tu solicitud conversando.','Review your application through conversation.'),onStartN400Interview],
   ['Aa',t('Lectura','Reading'),t('Lee en voz alta y recibe comentarios.','Read aloud and receive feedback.'),()=>onOpenFeature('reading')],
   ['write',t('Escritura','Writing'),t('Escucha, escribe y revisa.','Listen, write and review.'),()=>onOpenFeature('writing')],
+  ['downloads',t('Archivos descargables','Downloadable resources'),t('Cuadernos, guías y materiales PDF para imprimir y estudiar.','Workbooks, guides and printable PDF study materials.'),()=>onNavigate('downloads')],
   ['words',t('Vocabulario','Vocabulary'),t('Entiende las palabras de tu entrevista.','Understand the words in your interview.'),()=>onNavigate('vocabulary')],
  ];
  return <div className="citizen-dashboard">
@@ -36,5 +37,5 @@ export default function PlatformHome({game,language,onStartN400Interview,onStart
   </div></GlassSection>
  </div>;
 }
-function StudyIcon({name}) {const icons={'128':'notebook',civics:'video-camera','N-400':'file-text','study-n400':'notebook',Aa:'open-book',write:'pencil',words:'text',progress:'chart'};return <PremiumIcon name={icons[name]} library={['Aa','write'].includes(name)?'fluent':'3dicons'}/>;}
+function StudyIcon({name}) {const icons={'128':'notebook',civics:'video-camera','N-400':'file-text','study-n400':'notebook',Aa:'open-book',write:'pencil',downloads:'folder',words:'text',progress:'chart'};return <PremiumIcon name={icons[name]} library={['Aa','write'].includes(name)?'fluent':'3dicons'}/>;}
 

@@ -1,0 +1,125 @@
+/* Citizenship-only resources; preserve the shared Liquid Glass surface. */
+#citizenship-root .citizen-downloads {
+  max-width: 1040px;
+  background: transparent !important;
+  margin: 0 auto;
+  padding: 18px 0 32px;
+  color: var(--liquid-text, var(--color-text, #172b3d));
+}
+#citizenship-root .citizen-downloads-back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  text-align: left;
+}
+#citizenship-root .citizen-downloads .platform-title h1 {
+  color: var(--liquid-text, var(--color-navy, #123a63));
+  overflow-wrap: anywhere;
+}
+#citizenship-root .citizen-downloads .platform-title p,
+#citizenship-root .citizen-downloads-note {
+  color: var(--liquid-muted, #53667a);
+  line-height: 1.55;
+}
+#citizenship-root .citizen-downloads-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#citizenship-root .citizen-download-card {
+  min-width: 0;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+#citizenship-root .citizen-download-card-heading {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+#citizenship-root .citizen-download-card-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  border: 1px solid var(--liquid-border, var(--color-border, #d8e2ec));
+  background: var(--liquid-surface, var(--color-background, #f4f8fc));
+}
+#citizenship-root .citizen-download-card-icon :is(.premium-icon, img) {
+  width: 46px;
+  height: 46px;
+}
+#citizenship-root .citizen-download-card h2 {
+  margin: 6px 0 0;
+  color: var(--liquid-text, var(--color-navy, #123a63));
+  font-size: clamp(20px, 2.5vw, 24px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#citizenship-root .citizen-download-format {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--liquid-muted, #53667a);
+}
+#citizenship-root .citizen-download-card p,
+#citizenship-root .citizen-download-card small {
+  margin: 0;
+  color: var(--liquid-text, var(--color-text, #172b3d));
+  line-height: 1.55;
+}
+#citizenship-root .citizen-download-card small {
+  font-size: 13px;
+  color: var(--liquid-muted, #53667a);
+}
+#citizenship-root .citizen-download-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: auto;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--color-primary, #2563a6);
+  background: var(--color-primary, #2563a6);
+  color: var(--color-white, #fff) !important;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color .2s ease;
+}
+#citizenship-root .citizen-download-action:hover { background: var(--color-navy, #123a63); }
+#citizenship-root .citizen-download-action:focus-visible {
+  outline: 3px solid var(--color-ai, #4da3e6);
+  outline-offset: 3px;
+}
+#citizenship-root .citizen-download-action svg { flex: 0 0 23px; width: 23px; height: 23px; }
+#citizenship-root .citizen-downloads-note { margin: 18px 0 0; font-size: 13px; }
+@media (max-width: 640px) {
+  #citizenship-root .citizen-downloads-grid { grid-template-columns: minmax(0, 1fr); }
+  #citizenship-root .citizen-download-card { padding: 16px; gap: 12px; }
+  #citizenship-root .citizen-download-card-heading { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; }
+  #citizenship-root .citizen-download-card-icon { width: 52px; height: 52px; border-radius: 16px; }
+  #citizenship-root .citizen-download-card-icon :is(.premium-icon, img) { width: 38px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #citizenship-root .citizen-download-action { transition: none; }
+}
+
+/* The platform retains its light patriotic background in dark mode.
+   Give the download header and instructions an explicit navy surface. */
+html[data-theme="dark"] #citizenship-root .citizen-downloads {
+  background: var(--color-navy, #123a63) !important;
+  border-radius: 24px;
+  padding: clamp(14px, 3vw, 24px);
+}
+html[data-theme="dark"] #citizenship-root .citizen-downloads .platform-eyebrow {
+  color: var(--liquid-text, #fff);
+}

@@ -4,3 +4,4 @@ modules/citizenship/src/n400InterviewEngine.js text eol=lf
 modules/citizenship/src/civicsAnswerEvaluator.js text eol=lf
 modules/asylum/packages/core/index.cjs text eol=lf
 modules/asylum/apps/web/package-data.js text eol=lf
+**/study-guides/immigra-writing-workbook-36-sentences.pdf binary
