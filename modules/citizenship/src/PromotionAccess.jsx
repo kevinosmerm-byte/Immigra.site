@@ -13,7 +13,7 @@ export function PromotionAccessProvider({ children }) {
 }
 
 function SessionAccessProvider({ children, account }) {
-  const { session, loading, aiFeatureAvailability, webFreeAccess, startAiSession, finishAiSession, billing, openCheckout, startEmailTrial, recordAccountEvent } = account;
+  const { session, loading, aiFeatureAvailability, webFreeAccess, webTrialAccess, startAiSession, finishAiSession, billing, openCheckout, startEmailTrial, recordAccountEvent } = account;
   const [pending, setPending] = useState(null);
   const [activeAccess, setActiveAccess] = useState(null);
   const active = useRef(null);
@@ -69,6 +69,7 @@ function SessionAccessProvider({ children, account }) {
     const deny = reason => setPending({ feature, reason, language });
     if (loading) return deny("access_loading");
     if (!session?.access_token) {
+      if(webTrialAccess)return deny("account_required");
       const current = active.current;
       if (current?.demo && current.feature === feature && Date.parse(current.access.accessEndsAt) > Date.now()) return continuation(current);
       if (reservingDemo.current) return;
@@ -88,7 +89,7 @@ function SessionAccessProvider({ children, account }) {
       finally { reservingDemo.current=false; }
       return;
     }
-    if(webFreeAccess&&session.isEmailTrial)return deny('verification_required');
+    if((webFreeAccess||webTrialAccess)&&session.isEmailTrial)return deny('verification_required');
     if (aiFeatureAvailability?.[feature] === false) return deny("feature_unavailable");
     const current = active.current;
     if (current?.feature === feature && isVerifiedPracticeAccess(current.access)
@@ -112,6 +113,6 @@ function SessionAccessProvider({ children, account }) {
   };
   return <PromotionAccessContext.Provider value={{ requestAiSession, finishActiveAiSession, getAiUsageSummary, activeAccess, loading }}>
     {children}
-    {pending && <TrialAccessDialog webFreeAccess={webFreeAccess} pending={pending} startEmailTrial={startEmailTrial} emailTrial={session?.isEmailTrial===true} billing={billing} openCheckout={openCheckout} onClose={() => setPending(null)} />}
+    {pending && <TrialAccessDialog webTrialAccess={webTrialAccess} webFreeAccess={webFreeAccess} pending={pending} startEmailTrial={startEmailTrial} emailTrial={session?.isEmailTrial===true} billing={billing} openCheckout={openCheckout} onClose={() => setPending(null)} />}
   </PromotionAccessContext.Provider>;
 }

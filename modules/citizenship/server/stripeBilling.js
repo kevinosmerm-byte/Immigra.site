@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import {webTrialConfig,WEB_PRICING_VERSION} from "./webFreePractice.js";
 import { PRO_PLAN } from "../shared/featureAccessConfig.js";
 import { applyVerifiedEntitlementEvent, getBillingIdentity, reserveCheckoutAttempt, saveCheckoutAttempt } from "./accountService.js";
 
@@ -25,7 +26,7 @@ export function getStripe() {
 export function priceIdForInterval(interval) {
   if (interval === "monthly") {
     const introductoryPrice = process.env.STRIPE_PRICE_MONTHLY_INTRO?.trim();
-    if (introductoryPrice) return introductoryPrice;
+    if (introductoryPrice&&!isTrue(process.env.IMMIGRA_STRIPE_TRIAL_PRICING)) return introductoryPrice;
   }
   const environmentKey = PRICE_KEYS[interval];
   return environmentKey ? process.env[environmentKey]?.trim() || "" : "";
@@ -49,16 +50,18 @@ export function getBillingConfiguration() {
     && priceIdForInterval("monthly")
     && priceIdForInterval("annual")
   );
+  const trialPricing=isTrue(process.env.IMMIGRA_STRIPE_TRIAL_PRICING);
   return {
     provider: "stripe",
     enabled: configured && isTrue(process.env.STRIPE_BILLING_ENABLED),
     configured,
-    trialDays: 7,
+    trialDays: trialPricing?15:7,
     currency: PRO_PLAN.currency,
-    monthlyPriceCents: PRO_PLAN.regularMonthlyPriceCents,
+    monthlyPriceCents: trialPricing?399:PRO_PLAN.regularMonthlyPriceCents,
     introductoryMonthlyPriceCents: PRO_PLAN.introductoryMonthlyPriceCents,
-    annualPriceCents: PRO_PLAN.annualPriceCents,
-    introductoryOfferEnabled: Boolean(process.env.STRIPE_PRICE_MONTHLY_INTRO?.trim()),
+    annualPriceCents: trialPricing?2999:PRO_PLAN.annualPriceCents,
+    ...(trialPricing?{pricingVersion:WEB_PRICING_VERSION,automaticTax:isTrue(process.env.STRIPE_AUTOMATIC_TAX)}:{}),
+    introductoryOfferEnabled: !trialPricing&&Boolean(process.env.STRIPE_PRICE_MONTHLY_INTRO?.trim()),
   };
 }
 
@@ -72,7 +75,7 @@ export function mapStripeSubscription(subscription) {
   const directStart = Number.isFinite(subscription?.current_period_start) ? subscription.current_period_start : null;
   const directEnd = Number.isFinite(subscription?.current_period_end) ? subscription.current_period_end : null;
   const periodStartSeconds = directStart ?? (periods.length ? Math.min(...periods) : null);
-  const periodEndSeconds = directEnd ?? (periods.length ? Math.max(...periods) : null);
+  const periodEndSeconds = providerStatus==="trialing"&&Number.isFinite(subscription.trial_end)?subscription.trial_end:directEnd ?? (periods.length ? Math.max(...periods) : null);
   return {
     tier: active || grace ? "pro" : "free",
     status: active ? "active" : grace ? "grace" : providerStatus === "canceled" ? "revoked" : "expired",
@@ -81,7 +84,7 @@ export function mapStripeSubscription(subscription) {
   };
 }
 
-export async function createCheckoutSession({ userId, email, interval }, { identityLookup = getBillingIdentity, createSession = (payload, options) => getStripe().checkout.sessions.create(payload, options), retrieveSession = id => getStripe().checkout.sessions.retrieve(id), reserve = reserveCheckoutAttempt, save = saveCheckoutAttempt } = {}) {
+export async function createCheckoutSession({ userId, email, interval, trialOffer, consent }, { identityLookup = getBillingIdentity, createSession = (payload, options) => getStripe().checkout.sessions.create(payload, options), retrieveSession = id => getStripe().checkout.sessions.retrieve(id), reserve = reserveCheckoutAttempt, save = saveCheckoutAttempt } = {}) {
   const billing = getBillingConfiguration();
   if (!billing.enabled) throw new Error("Billing is not enabled.");
   const price = priceIdForInterval(interval);
@@ -94,6 +97,11 @@ export async function createCheckoutSession({ userId, email, interval }, { ident
     throw error;
   }
 
+  const newTrial=Boolean(webTrialConfig());
+  if(newTrial&&(!billing.automaticTax||billing.pricingVersion!==WEB_PRICING_VERSION||consent!==WEB_PRICING_VERSION||!trialOffer||trialOffer.kind==='wait'))throw Object.assign(Error('Subscription consent or trial unavailable'),{code:'checkout_unavailable'});
+  const trial= newTrial&&!identity?.providerEntitlementId && ['trial','transition_trial'].includes(trialOffer.kind);
+  const trialParams=trial?(trialOffer.kind==='trial'?{trial_period_days:15}:{trial_end:Math.floor(Date.parse(trialOffer.endAt)/1000)}):{};
+  const trialMetadata=newTrial?{pricing_version:WEB_PRICING_VERSION,renewal_consent:'accepted',trial_kind:trial?trialOffer.kind:'paid'}:{};
   const baseUrl = appBaseUrl();
   const customer = identity?.provider === "stripe" ? identity.providerCustomerId : null;
   const payload = {
@@ -101,16 +109,17 @@ export async function createCheckoutSession({ userId, email, interval }, { ident
     line_items: [{ price, quantity: 1 }],
     client_reference_id: userId,
     ...(customer ? { customer } : { customer_email: email || undefined }),
-    metadata: { user_id: userId, product_key: PRO_PLAN.productKey, interval },
+    metadata: { user_id: userId, product_key: PRO_PLAN.productKey, interval,...trialMetadata },
     payment_method_collection: "always",
-    subscription_data: { metadata: { user_id: userId, product_key: PRO_PLAN.productKey, interval } },
-    allow_promotion_codes: true,
+    subscription_data: {metadata:{ user_id:userId,product_key:PRO_PLAN.productKey,interval,...trialMetadata},...trialParams,...(trial?{trial_settings:{end_behavior:{missing_payment_method:'cancel'}}}:{})},
+    ...(newTrial?{payment_method_types:['card'],billing_address_collection:'required',...(customer?{customer_update:{address:'auto'}}:{}),custom_text:{submit:{message:trial?(trialOffer.kind==='trial'?'No subscription charge today. Your selected plan renews automatically after the 15-day trial, plus applicable tax. Cancel before the trial ends to avoid the first charge.':'No subscription charge today. The plan renews automatically on the date displayed above, plus applicable tax. Cancel before then to avoid the charge.'):'Your selected plan renews automatically at the price shown, plus applicable tax. Cancel in your account to stop future renewals.'}}}:{}),
+    allow_promotion_codes: !newTrial,
     automatic_tax: { enabled: isTrue(process.env.STRIPE_AUTOMATIC_TAX) },
     success_url: `${baseUrl}/?billing=success&session_id={CHECKOUT_SESSION_ID}#/account`,
     cancel_url: `${baseUrl}/?billing=cancelled#/account`,
   };
-  const session = isTrue(process.env.CHECKOUT_RESERVATIONS_ENABLED)
-    ? await reservedCheckout({ scope: `account:${userId}`, payload, reserve, save, create: createSession, retrieve: retrieveSession })
+  const session = newTrial||isTrue(process.env.CHECKOUT_RESERVATIONS_ENABLED)
+    ? await reservedCheckout({ scope: newTrial?`account:${userId}:${WEB_PRICING_VERSION}:${identity?.providerEntitlementId||"first"}`:`account:${userId}`, payload, reserve, save, create: createSession, retrieve: retrieveSession })
     : await createSession(payload);
   return { url: session.url };
 }

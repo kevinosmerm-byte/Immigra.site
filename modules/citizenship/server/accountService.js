@@ -1,4 +1,5 @@
-import {requestWebFreeConfig,reserveDailyActions} from './webFreePractice.js';
+import {requestWebFreeConfig,requestWebTrialConfig,reserveDailyActions,timedWebAccess,stripeTrialOffer} from './webFreePractice.js';
+import {createMemberProfileStore} from './memberProfile.js';
 import {createAiReportStore} from './aiReportService.js';
 import {createPersistentSessionService,WEB_SESSION_TOKEN} from "./persistentSessionService.js";
 import {createEmailTrialService,EMAIL_TRIAL_TOKEN} from "./emailTrialService.js";
@@ -16,6 +17,10 @@ const supabase = supabaseUrl && supabaseSecretKey
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     })
   : null;
+const memberProfiles=createMemberProfileStore({db:supabase,secret:supabaseSecretKey});
+export const getMemberProfile=id=>memberProfiles.get(id);
+export const saveMemberProfile=(id,body)=>memberProfiles.set(id,body);
+export const listMemberFeedback=()=>aiReports.listFeedback();
 const aiReports=createAiReportStore({db:supabase,secret:supabaseSecretKey});
 export const submitAiReport=(userId,body)=>aiReports.submit(userId,body);
 export function startAiReportRetention(){
@@ -31,7 +36,7 @@ const emailTrials=supabase?createEmailTrialService({admin:supabase.auth.admin,se
 export async function registerEmailTrial(req,res,email){if(!emailTrials)throw Object.assign(Error('Account service unavailable'),{status:503,code:'account_unavailable'});return emailTrials.register(req,res,email);}
 export async function getEmailTrialSession(req){return emailTrials?emailTrials.session(await emailTrials.user(req),{native:req.headers['x-immigra-client']==='native'}):null;}
 export function clearEmailTrialSession(res){emailTrials?.clear(res);}
-export function requireVerifiedAccount(req,res,next){if(req.account?.emailTrial)return res.status(401).json({error:'Verify your email before managing private account data or subscriptions.',code:'verification_required'});next();}
+export function requireVerifiedAccount(req,res,next){if(req.account?.emailTrial||req.account?.emailVerified===false)return res.status(401).json({error:'Verify your email before managing private account data or subscriptions.',code:'verification_required'});next();}
 async function authenticateRequest(req,res){
  const token=bearerToken(req);
  if(token===WEB_SESSION_TOKEN){const session=await restoreWebSession(req,res);return session?{data:{user:session.user},error:null,emailVerified:true}:{data:null,error:Error("Invalid session")};}
@@ -99,6 +104,7 @@ export async function getPracticeAccess(userId) {
 
 function webFreeAccess(access, req) {
   const config=req?requestWebFreeConfig(req):null;
+  if(config?.mode==='trial')return timedWebAccess(access,req.account,config);
   if(!config||access?.policyVersion!==TRIAL_POLICY_VERSION||!['trial_expired','trial_active','not_started'].includes(access.status))return access;
   return {policyVersion:TRIAL_POLICY_VERSION,allowed:true,tier:'free',status:'web_free',dailyActions:config.daily,unlimited:false,
     requiresAccount:true,trialEndsAt:null,accessEndsAt:null};
@@ -112,6 +118,10 @@ export async function reserveWebFreeAiAction(userId,config){
   return reserveDailyActions(consumeDistributedRateLimit,userId,config);
 }
 
+export async function isCheckoutReservationReady(){
+ if(!supabase)return false;
+ try{const {error}=await supabase.from('checkout_attempts').select('scope_hash',{head:true}).limit(1);return !error;}catch{return false;}
+}
 export async function isPracticePolicyReady() {
   if (!supabase) return false;
   try { return (await getPracticeAccess(null))?.policyVersion === TRIAL_POLICY_VERSION; }
@@ -146,7 +156,7 @@ export async function requireAccount(req, res, next) {
     return res.status(401).json({ error: "Your session is invalid or expired.", code: "invalid_session" });
   }
 
-  req.account = { userId: data.user.id, email: data.user.email || "", emailTrial: emailTrial===true, emailVerified: emailVerified===true||Boolean(data.user.email_confirmed_at) };
+  req.account = { userId: data.user.id, email: data.user.email || "", emailTrial: emailTrial===true, emailVerified: emailVerified===true||Boolean(data.user.email_confirmed_at),confirmedAt:data.user.email_confirmed_at,createdAt:data.user.created_at };
   next();
 }
 
@@ -202,6 +212,7 @@ export async function attachOptionalAiSession(req, res, next) {
   }
 
   if(requestWebFreeConfig(req)&&(emailTrial||!(emailVerified===true||authData.user.email_confirmed_at)))return res.status(403).json({code:"verification_required"});
+  req.account={userId:authData.user.id,emailTrial:emailTrial===true,emailVerified:emailVerified===true||Boolean(authData.user.email_confirmed_at),confirmedAt:authData.user.email_confirmed_at,createdAt:authData.user.created_at};
   let access;
   try {
     access = await getClientPracticeAccess(authData.user.id,req);
@@ -227,7 +238,10 @@ export async function getUsageSnapshot(userId,req) {
   throwDatabaseError(error, "Unable to read AI usage.");
   if (data?.access?.policyVersion !== TRIAL_POLICY_VERSION) throw new Error("The seven-day access policy is not installed.");
   const access=webFreeAccess(data.access,req);
-  return {...data,access,tier:access.tier};
+  const timed=requestWebTrialConfig(req);
+  const checkoutOffer=timed&&access.status!=='subscribed'&&req.account?.emailVerified&&!req.account.emailTrial?
+    stripeTrialOffer({account:req.account,access:data.access,identity:await getBillingIdentity(userId),config:timed}):null;
+  return {...data,access,tier:access.tier,...(timed?{checkoutOffer}:{})};
 }
 
 export async function exportAccountData(userId) {
@@ -254,6 +268,7 @@ export async function exportAccountData(userId) {
     exportedAt: new Date().toISOString(),
     accountId: userId,
     aiReports: aiReportData,
+    memberProfile: await getMemberProfile(userId).catch(()=>null),
     profile: profileResult.data || null,
     entitlement: entitlementResult.data || null,
     aiSessions: sessionsResult.data || [],
@@ -269,6 +284,7 @@ export async function exportAccountData(userId) {
 
 export async function deleteAccount(userId) {
   await aiReports.removeForUser(userId);
+  await memberProfiles.remove(userId);
   const { error } = await supabase.auth.admin.deleteUser(userId);
   throwDatabaseError(error, "Unable to delete account.");
   return { deleted: true };
@@ -321,8 +337,8 @@ export async function startAiSession({ userId, feature, idempotencyKey, req }) {
   await reconcileStaleAiSessions(userId);
   if(free){
     const access=await getClientPracticeAccess(userId,req);
-    if(!isVerifiedPracticeAccess(access))throw Error('Practice access unavailable');
-    if(access.status==='web_free')return startWebSession(userId,feature,idempotencyKey,access);
+    if(!isVerifiedPracticeAccess(access))return {allowed:false,reason:access.status==='verification_required'?'verification_required':'trial_expired',canUpgrade:true,access};
+    if(access.status==='web_free'||access.policyVersion==='fifteen_day_web_v1')return startWebSession(userId,feature,idempotencyKey,access);
   }
   const { data, error } = await supabase.rpc("start_ai_session", {
     p_user_id: userId,

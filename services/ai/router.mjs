@@ -1,5 +1,5 @@
 import {validateAiReport} from '../../modules/citizenship/server/aiReportService.js';
-import {requestWebFreeConfig} from '../../modules/citizenship/server/webFreePractice.js';
+import {requestWebFreeConfig,requestWebTrialConfig} from '../../modules/citizenship/server/webFreePractice.js';
 import {readingFeedback} from './reading-feedback.mjs';
 import {interviewTestingEnabled} from '../../shared/interview-ui/access-policy.mjs';
 import {createDemoAccess} from './demo-access.mjs';
@@ -20,6 +20,7 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
  app.post('/api/ai-reports',requireAccount,express.json({limit:'8kb'}),async(req,res)=>{
   try{
    const body=validateAiReport(req.body);
+   if(['suggestion','comment'].includes(body.category)&&(req.account.emailTrial||req.account.emailVerified!==true))return res.sendStatus(403);
    if(!submitAiReport||!reserveInterviewQuota)return res.status(503).json({code:'report_unavailable'});
    if(!await reserveInterviewQuota(req.account.userId,'ai-report'))return res.status(429).json({code:'report_rate_limit'});
    res.status(201).json(await submitAiReport(req.account.userId,body));
@@ -31,10 +32,10 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
   const withQuota=()=>freeAction(req,res,next);
   return signedIn(req)?requireAccount(req,res,()=>requirePractice(req,res,withQuota)):demo.authorize(['realInterview','classicInterview','speaking','coach'])(req,res,withQuota);
  };
- app.post('/api/demo/start',express.json({limit:'2kb'}),demo.start);
+ app.post('/api/demo/start',express.json({limit:'2kb'}),(req,res,next)=>requestWebTrialConfig(req,env)?res.status(403).json({code:'authentication_required'}):next(),demo.start);
  const interviews=createInterviewAIEngine({env,fetchImpl:analysisFetch,reserveSessionQuota:reserveConversationQuota,reserveTurnQuota:reserveInterviewQuota});
  const interviewError=(res,error)=>{const code=error?.message;logDiagnostic('INTERVIEW_ERROR',{code,status:error?.status});const known={LOCAL_EVALUATOR_REQUIRED:400,STALE_QUESTION:409,INTERVIEW_COMPLETE:409,GUEST_SESSION_EXPIRED:401,PROVIDER_AUTH_FAILED:502,PROVIDER_ACCESS_DENIED:502,PROVIDER_BAD_REQUEST:502,INVALID_PROVIDER_SESSION:502,QUOTA_UNAVAILABLE:503,AI_NOT_CONFIGURED:503,INVALID_SETTINGS:400,INVALID_SDP:400,INVALID_INPUT:400,DAILY_LIMIT:429,SESSION_EXPIRED:410,SESSION_LIMIT:429,TURN_IN_PROGRESS:409,PROVIDER_LIMIT:502,PROVIDER_UNAVAILABLE:502,INCOMPLETE_EVALUATION:502,INVALID_EVALUATION:502,UNGROUNDED_EVALUATION:502};return res.status(known[code]||503).json({error:known[code]?code:'INTERVIEW_UNAVAILABLE'});};
- app.get('/api/interview/status',(_req,res)=>res.json({ready:interviews.available(),authentication_required:!demo.available,demo_uses:2,max_duration_seconds:600,testing_access:interviewTestingEnabled(env)}));
+ app.get('/api/interview/status',(_req,res)=>res.json({ready:interviews.available(),authentication_required:!demo.available,demo_uses:requestWebTrialConfig(_req,env)?0:2,max_duration_seconds:600,testing_access:interviewTestingEnabled(env)}));
  app.post('/api/interview/reading',interviewAccess,express.json({limit:'12kb'}),async(req,res)=>{const result=await readingFeedback(req.body,{env,fetchImpl:analysisFetch,reserveQuota:reserveInterviewQuota,userId:req.account.userId});res.status(result.status).json(result);});
  app.post('/api/interview/sessions',interviewAccess,express.json({limit:'48kb'}),async(req,res)=>{try{res.json(await interviews.start(req.account.userId,req.body));}catch(error){interviewError(res,error);}});
  app.post('/api/interview/sessions/:id/turn',interviewAccess,express.json({limit:'12kb'}),async(req,res)=>{try{res.json(await interviews.turn(req.account.userId,req.params.id,req.body));}catch(error){interviewError(res,error);}});
@@ -44,7 +45,7 @@ export function createPlatformRouter({citizenship,requireAccount,submitAiReport,
   if(!env.OPENAI_API_KEY||!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY||(module==='asylum'&&!env.OPENAI_TEXT_MODEL))return {ready:false,reason:'AI_NOT_CONFIGURED'};
   if(module==='asylum'&&reserveAsylumQuota){
    const free=requestWebFreeConfig(req,env);
-   return {ready:true,provider:'OpenAI',daily_limit:free?.daily??null,trial_days:free?null:7};
+   return {ready:true,provider:'OpenAI',daily_limit:free?.daily??null,trial_days:free?.mode==='trial'?15:free?null:7};
   }
   return {ready:false,reason:'MODULE_POLICY_NOT_CONFIGURED'};
  };
