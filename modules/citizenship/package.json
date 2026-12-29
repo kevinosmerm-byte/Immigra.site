@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --import ../../tests/isolate-runtime-env.mjs --test tests/*.test.mjs",
     "verify:mobile": "node scripts/verify-mobile-readiness.mjs",
     "verify:ios": "node scripts/verify-ios-readiness.mjs",
     "verify:app-store": "node scripts/verify-app-store-metadata.mjs",
