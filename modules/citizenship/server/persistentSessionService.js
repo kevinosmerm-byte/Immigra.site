@@ -18,7 +18,7 @@ export function createPersistentSessionService({secret,validate,refresh,revoke,n
   const session=JSON.parse(Buffer.concat([decipher.update(data.subarray(28)),decipher.final()]).toString());
   return session.until>now()&&session.access_token&&session.refresh_token?session:null;
  }catch{return null;}}
- const view=user=>({access_token:WEB_SESSION_TOKEN,isCookieSession:true,user:{id:user.id,email:user.email,app_metadata:user.app_metadata||{}}});
+ const view=user=>({access_token:WEB_SESSION_TOKEN,isCookieSession:true,user:{id:user.id,email:user.email,created_at:user.created_at,email_confirmed_at:user.email_confirmed_at,app_metadata:user.app_metadata||{}}});
  async function exchange(res,tokens){
   if(!tokens?.access_token||!tokens?.refresh_token)throw Object.assign(Error('Session required'),{status:400});
   const {data,error}=await validate(tokens.access_token);if(error||!data?.user?.email_confirmed_at)throw Object.assign(Error('Verified session required'),{status:401});

@@ -2,7 +2,7 @@ import GoogleSignInButton from './GoogleSignInButton.jsx';
 import { Capacitor } from "@capacitor/core";
 import { useRef, useState } from "react";
 import { useModalFocus } from "./useModalFocus.js";
-export function TrialAccessDialog({ pending, webFreeAccess, billing, openCheckout, startEmailTrial, onClose }) {
+export function TrialAccessDialog({ pending, webFreeAccess, webTrialAccess, billing, openCheckout, startEmailTrial, onClose }) {
   const modal = useModalFocus(true, onClose);
   const [opening, setOpening] = useState(false);
   const [email,setEmail]=useState('');
@@ -20,6 +20,7 @@ export function TrialAccessDialog({ pending, webFreeAccess, billing, openCheckou
   };
   const button = `trial-access-action flex! items-center! justify-center! gap-3! min-h-14! w-full! m-0! rounded-2xl! border-white/35! bg-[linear-gradient(180deg,#3279ba,#123a63)]! [html[data-glass-module=asylum]_&]:bg-[linear-gradient(180deg,#8b5acb,#61329e)]! [html[data-glass-module=residency]_&]:bg-[linear-gradient(180deg,#119475,#08634e)]! px-5! py-4! text-base! font-semibold! text-white! shadow-[inset_0_1px_1px_#ffffff80,0_6px_16px_#123a6320]! transition-[filter,transform]! hover:brightness-110! active:scale-[.99]! disabled:opacity-60! motion-reduce:transition-none!`;
   const secondary = "min-h-12! rounded-2xl! border-[var(--color-border,#d8e2ec)]! bg-[var(--liquid-hover)]! px-4! py-3! text-sm! text-[var(--liquid-text)]! shadow-[inset_0_1px_1px_#ffffffb0,0_3px_10px_#123a630a]! hover:brightness-105!";
+  if(webTrialAccess)return <div className="trial-access-backdrop"><section ref={modal} role="dialog" aria-modal="true" className="member-account"><h2>{es?'Comprueba tu acceso':'Check your access'}</h2><p>{es?'Revisa tu prueba de 15 días o tu suscripción activa desde Mi cuenta.':'Check your 15-day trial or active subscription in My account.'}</p><a className="member-primary" href="#/account" onClick={onClose}>{es?'Mi cuenta y planes':'My account and plans'}</a><button type="button" className="member-secondary" onClick={onClose}>{es?'Cerrar':'Close'}</button></section></div>;
   return <div className="trial-access-backdrop p-4! pt-[max(1rem,env(safe-area-inset-top))]! pb-[max(1rem,env(safe-area-inset-bottom))]! bg-[#123a63]/25!" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={modal} role="dialog" aria-modal="true" aria-labelledby="trial-access-title" aria-describedby="trial-access-description" aria-busy={opening} className={`trial-access-panel w-full! max-w-lg! max-h-[calc(100dvh-4rem)]! rounded-[2rem]! border-white/80! p-6! pt-6! sm:p-8! shadow-[inset_0_1px_1px_#ffffffed,0_24px_80px_#123a6333]! bg-[var(--liquid-hover)]! backdrop-blur-2xl! backdrop-saturate-150! [html[data-reduce-transparency=true]_&]:bg-[var(--liquid-solid)]! [@media(prefers-reduced-transparency:reduce)]:bg-[var(--liquid-solid)]!`}>
       <div className="mb-6! flex! items-center! justify-between! gap-3!">

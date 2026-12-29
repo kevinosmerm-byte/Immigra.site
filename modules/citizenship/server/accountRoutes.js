@@ -1,4 +1,8 @@
-import {requestWebFreeConfig, webCheckoutPaused} from './webFreePractice.js';
+import {requestWebFreeConfig, requestWebTrialConfig, webCheckoutPaused} from './webFreePractice.js';
+import {isFeedbackOwner} from './memberProfile.js';
+import {fileURLToPath} from 'node:url';
+import {citizenshipDownloadableResources} from '../src/downloadableResources.js';
+import {isVerifiedPracticeAccess} from '../shared/trialPolicy.js';
 import {createAccountDeletionHandler} from './accountDeletion.js';
 import { Router } from "express";
 import { randomUUID,createHash } from "node:crypto";
@@ -11,6 +15,7 @@ import {
   getPublicAccountConfiguration,
   getPublicAiFeatureAvailability,
   getUsageSnapshot,
+  getMemberProfile, saveMemberProfile, listMemberFeedback, getClientPracticeAccess,
   isPromotionalAiAccessAllowed,
   isPracticePolicyReady,
   recordProductEvent,
@@ -49,15 +54,17 @@ router.get("/public-config", async (req, res) => {
   ]);
   const policyReady = await isPracticePolicyReady();
   const billing = getBillingConfiguration();
-  const free=policyReady?requestWebFreeConfig(req):null;
+  const trial=requestWebTrialConfig(req);
+  const free=policyReady&&!trial?requestWebFreeConfig(req):null;
   res.json({
     ...getPublicAccountConfiguration(),
     promotionAccess,
     aiFeatures,
-    billing: { ...billing, enabled: billing.enabled && policyReady && !webCheckoutPaused(), portalAvailable: billing.enabled && policyReady },
+    billing: { ...billing, trialDays:trial?15:billing.trialDays, enabled: billing.enabled && policyReady && !webCheckoutPaused(), portalAvailable: billing.enabled && policyReady },
+    webTrialAccess:trial?{days:15,dailyActions:trial.daily,startsAt:trial.startAt,ready:policyReady}:null,
     webFreeAccess:free?{dailyActions:free.daily}:null,
     practicePolicyReady: policyReady,
-    trialPolicy: free?{days:null,unlimited:false,requiresAccount:true,emailOnly:false,verificationRequiredForPrivateAccount:true}:{ days: 7, start: "first_premium_use", unlimited: true, requiresAccount: false, emailOnly: true, verificationRequiredAfterTrial: false, verificationRequiredForPrivateAccount: true },
+    trialPolicy: trial?{days:15,start:"stripe_checkout_or_transition",unlimited:false,requiresAccount:true,emailOnly:false,verificationRequiredForPrivateAccount:true}:free?{days:null,unlimited:false,requiresAccount:true,emailOnly:false,verificationRequiredForPrivateAccount:true}:{ days: 7, start: "first_premium_use", unlimited: true, requiresAccount: false, emailOnly: true, verificationRequiredAfterTrial: false, verificationRequiredForPrivateAccount: true },
   });
 });
 
@@ -96,6 +103,33 @@ router.use(requireAccount);
 router.use((req,res,next)=>{
  const publicTrialPath=(req.method==='GET'&&req.path==='/usage')||(req.method==='POST'&&(req.path==='/sessions'||req.path==='/events'||/^\/sessions\/[0-9a-f-]+\/finish$/i.test(req.path)));
  return req.account?.emailTrial&&!publicTrialPath?requireVerifiedAccount(req,res,next):next();
+});
+
+router.get('/member-profile',requireVerifiedAccount,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ try{res.json({...await getMemberProfile(req.account.userId),feedbackOwner:isFeedbackOwner(req.account)});}catch{res.status(503).json({code:'profile_unavailable'});}
+});
+router.put('/member-profile',requireVerifiedAccount,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ try{
+  const quota=await consumeDistributedRateLimit({bucket:'member-profile-update',subjectHash:createHash('sha256').update(req.account.userId).digest('hex'),limit:10,windowSeconds:3600});
+  if(!quota?.allowed)return res.sendStatus(429);
+  res.json(await saveMemberProfile(req.account.userId,req.body));
+ }catch(error){res.status(error.status===400?400:503).json({code:'profile_unavailable'});}
+});
+router.get('/member-feedback',requireVerifiedAccount,async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!isFeedbackOwner(req.account))return res.sendStatus(403);
+ try{res.json({items:await listMemberFeedback()});}catch{res.status(503).json({code:'feedback_unavailable'});}
+});
+router.get('/downloads/:id',requireVerifiedAccount,async(req,res)=>{
+ res.set('Cache-Control','private, no-store');
+ const resource=citizenshipDownloadableResources.find(item=>item.id===req.params.id);
+ if(!resource)return res.sendStatus(404);
+ try{
+  if(requestWebTrialConfig(req)&&!isVerifiedPracticeAccess(await getClientPracticeAccess(req.account.userId,req)))return res.sendStatus(403);
+  res.download(fileURLToPath(new URL('../../../dist/modules/citizenship'+resource.file,import.meta.url)),resource.filename);
+ }catch{res.sendStatus(503);}
 });
 
 router.use("/brain-profile", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });

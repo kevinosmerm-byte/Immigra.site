@@ -24,8 +24,8 @@ const practiceCopy = {
 };
 
 export function CurrentPracticeDisclosure({ language = "en" }) {
-  const es=language==='es',free=Boolean(useContext(AccountContext)?.webFreeAccess);
-  const topics=practiceCopy[es?'es':'en'].map((topic,i)=>free&&i===1?[es?'IA gratis sin vencimiento':'Free AI without expiration',es?'Verifica tu correo para practicar con IA, hasta el límite diario. No necesitas tarjeta. El estudio local sigue disponible sin cuenta y sin límite.':'Verify your email for AI practice, within the daily limit. No card required. Local study stays open without an account or usage limit.']:topic);
+  const es=language==='es',account=useContext(AccountContext),free=Boolean(account?.webFreeAccess),trial=Boolean(account?.webTrialAccess);
+  const topics=practiceCopy[es?'es':'en'].map((topic,i)=>trial&&i===1?[es?"Prueba de 15 días con renovación":"15-day trial with automatic renewal",es?"Verifica tu cuenta y contrata en Stripe. Accede a todo el estudio durante la prueba y continúa con una suscripción activa; cancela antes del primer cobro para evitarlo.":"Verify your account and enroll through Stripe. Access all study during the trial and continue with an active subscription; cancel before the first charge to avoid it."]:free&&i===1?[es?'IA gratis sin vencimiento':'Free AI without expiration',es?'Verifica tu correo para practicar con IA, hasta el límite diario. No necesitas tarjeta. El estudio local sigue disponible sin cuenta y sin límite.':'Verify your email for AI practice, within the daily limit. No card required. Local study stays open without an account or usage limit.']:topic);
   return <div className="space-y-5">{topics.map(([title, detail]) => <section key={title}><h3 className="mb-2 text-base font-semibold">{title}</h3><p>{detail}</p></section>)}</div>;
 }
 

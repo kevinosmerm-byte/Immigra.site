@@ -1,3 +1,4 @@
+import {MemberAuth,MemberProfile,PasswordRecovery,TrialPlanPicker} from '../../../shared/MemberAccount.jsx';
 import {readSavedStarter, starterCallback, starterAuthReturn, starterRoute} from '../../../shared/civics-starter.mjs';
 import {startGoogleOAuth} from './googleAuth.mjs';
 import AppleSubscriptionPlans from './AppleSubscriptionPlans.jsx';
@@ -110,6 +111,8 @@ export function AccountProvider({ children }) {
   const [aiFeatureAvailability, setAiFeatureAvailability] = useState({});
   const [billing, setBilling] = useState({ enabled: false });
   const [webFreeAccess,setWebFreeAccess]=useState(null);
+  const [webTrialAccess,setWebTrialAccess]=useState(null);
+  const [recoveryMode,setRecoveryMode]=useState(authCallback==='recovery');
 
   useEffect(()=>{
     let active=true;
@@ -143,6 +146,7 @@ export function AccountProvider({ children }) {
         setPromotionAccess(config?.promotionAccess !== false);
         setAiFeatureAvailability(config?.aiFeatures && typeof config.aiFeatures === "object" ? config.aiFeatures : {});
         setWebFreeAccess(!Capacitor.isNativePlatform()&&Number.isInteger(config?.webFreeAccess?.dailyActions)&&config.webFreeAccess.dailyActions>0?config.webFreeAccess:null);
+        setWebTrialAccess(!Capacitor.isNativePlatform()&&config?.webTrialAccess?.days===15?config.webTrialAccess:null);
         setBilling(config?.billing && typeof config.billing === "object" ? config.billing : { enabled: false });
         if (!client) setClient(createAccountClient(config?.url, config?.publishableKey));
         if (!client && !config?.configured) setLoading(false);
@@ -179,7 +183,7 @@ export function AccountProvider({ children }) {
           setSession(next||null);
           if(next){setGuestSession(null);rememberAccountEmail(next.user.email);}
           if(authCallback||(next&&(!window.location.hash||window.location.hash==='#/')))window.location.hash=next?signedInRoute(authCallback, next.user.id):'/account';
-          if(authCallback&&!next)setSignInError(true);
+          if(authCallback&&!next){setSignInError(true);setRecoveryMode(false);}
         }
       }catch{if(active)setSessionRecoveryError(true);}
       finally{if(active)setLoading(false);}
@@ -193,7 +197,8 @@ export function AccountProvider({ children }) {
         try{
           const next=await adopt(nextSession);if(!active)return;
           setSession(next);setGuestSession(null);rememberAccountEmail(next?.user?.email);
-          if(event==='SIGNED_IN')window.location.hash=signedInRoute(authCallback);
+          if(event==='PASSWORD_RECOVERY'){setRecoveryMode(true);window.location.hash='/account';}
+          else if(event==='SIGNED_IN')window.location.hash=signedInRoute(authCallback);
         }catch{if(active)setLoading(false);}
       });
     });
@@ -228,7 +233,8 @@ export function AccountProvider({ children }) {
       if (returningFromCheckout && nextUsage?.tier !== 'pro' && attempts < 10) timer = setTimeout(refresh, 3000);
     };
     void refresh();
-    return () => { active = false; controller.abort(); clearTimeout(timer); };
+    const interval=setInterval(()=>{if(!document.hidden)void refresh();},60000);
+    return () => { active = false;controller.abort();clearTimeout(timer);clearInterval(interval); };
   }, [session?.access_token]);
 
   useEffect(()=>{
@@ -256,7 +262,13 @@ export function AccountProvider({ children }) {
       const access = await registerEmailAccess(email);
       setGuestSession(access);
       return access;
-    }, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, signInError,
+    }, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, webTrialAccess, recoveryMode, signInError,
+    signUpWithPassword:async(email,password)=>{
+      if(!client)throw Error("Account unavailable");
+      rememberAccountEmail(email);const {error}=await withDeadline(()=>client.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/"}}));if(error)throw error;
+    },
+    requestPasswordReset:async email=>{if(!client)throw Error("Account unavailable");const {error}=await withDeadline(()=>client.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/"}));if(error)throw error;},
+    completePasswordReset:async password=>{if(!recoveryMode||!client)throw Error("Recovery session required");const {error}=await withDeadline(()=>client.auth.updateUser({password}));if(error)throw error;setRecoveryMode(false);window.location.hash="/account";},
     signInWithGoogle:()=>startGoogleOAuth({client,...accountConfigurations.get(client),native:Capacitor.isNativePlatform()}),
     signInWithPassword:async(email,password)=>{
       if(!client||TEMPORARY_PUBLIC_INTERVIEWS)throw new Error('Account access unavailable');
@@ -340,7 +352,8 @@ export function AccountProvider({ children }) {
       await client.auth.signOut({ scope: "local" });await accountStorage.removeItem(NATIVE_TRIAL_KEY);setSession(null);setGuestSession(null);rememberAccountEmail('');
       return true;
     },
-    openCheckout: async (interval) => {
+    openCheckout: async (interval, consent, offer) => {
+      if(webTrialAccess&&(!session||session.isEmailTrial))throw Object.assign(Error("Verified account required"),{code:"verification_required"});
       if (webFreeAccess) throw Object.assign(new Error("Web access is free."),{code:"web_free_access"});
       if (Capacitor.isNativePlatform()) throw Object.assign(new Error("Web checkout is unavailable in native apps."), { code: "checkout_unavailable" });
       if (!["monthly", "annual"].includes(interval)) throw Object.assign(new Error("Choose a plan."), { code: "invalid_billing_interval" });
@@ -348,7 +361,7 @@ export function AccountProvider({ children }) {
       const response = await fetch(checkoutSession ? "/api/billing/checkout-session" : "/api/billing/guest-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(checkoutSession?{Authorization: `Bearer ${checkoutSession.access_token}`}:{}) },
-        body: JSON.stringify({ interval }), signal:AbortSignal.timeout(30000),
+        body: JSON.stringify({ interval,...(webTrialAccess?{consent,offerKind:offer?.kind,offerEndsAt:offer?.endAt||null}:{}) }), signal:AbortSignal.timeout(30000),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.url) throw Object.assign(new Error(result.error || "Checkout unavailable"),{code:result.code||"checkout_unavailable",reference:result.reference,switchOffer:result.switchOffer});
@@ -404,7 +417,7 @@ export function AccountProvider({ children }) {
       window.location.assign(result.url);
       return true;
     },
-  }), [client, session, verifiedSession, loading, restoringDevice, sessionRecoveryError, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, signInError, authCallback]);
+  }), [client, session, verifiedSession, loading, restoringDevice, sessionRecoveryError, usage, promotionAccess, aiFeatureAvailability, billing, webFreeAccess, webTrialAccess, recoveryMode, signInError, authCallback]);
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
@@ -426,7 +439,7 @@ export function AccountButton({ language = "en", onClick }) {
 
 export function AccountSheet({ language = "en", onClose, embedded = false }) {
   const modalRef = useModalFocus(!embedded, onClose);
-  const { configured, session, loading, usage, billing, webFreeAccess, promotionAccess, startEmailTrial, sendMagicLink, signOut, exportAccountData, deleteAccount, openCheckout, switchGuestCheckout, openBillingPortal, signInError, refreshUsage } = useAccount();
+  const { configured, session, loading, usage, billing, webFreeAccess, webTrialAccess, recoveryMode, promotionAccess, startEmailTrial, sendMagicLink, signOut, exportAccountData, deleteAccount, openCheckout, switchGuestCheckout, openBillingPortal, signInError, refreshUsage } = useAccount();
   const copy = COPY[language === "es" ? "es" : "en"];
   const [email, setEmail] = useState(lastAccountEmail);
   const [logoutError,setLogoutError]=useState(false),[loggingOut,setLoggingOut]=useState(false);
@@ -503,13 +516,21 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
   };
 
   useEffect(()=>{
-    if(guestCheckoutId()!==null||!session||session.isEmailTrial||!webBillingEnabled)return;
+    if(webTrialAccess||guestCheckoutId()!==null||!session||session.isEmailTrial||!webBillingEnabled)return;
     const interval=readCheckoutIntent(session.user.email);
     if(interval){clearCheckoutIntent();startBillingAction(interval);}
-  },[session?.user?.id,session?.isEmailTrial,webBillingEnabled]);
+  },[session?.user?.id,session?.isEmailTrial,webBillingEnabled,webTrialAccess]);
   if(guestCheckoutId()!==null){
     const returning=<StripeCheckoutReturn checkoutId={guestCheckoutId()} loading={loading} language={language} embedded={embedded} modalRef={modalRef} onClose={onClose}/>;
     return embedded?returning:createPortal(returning,document.body);
+  }
+  if(!Capacitor.isNativePlatform()&&recoveryMode&&session&&!session.isEmailTrial){
+    const content=<PasswordRecovery language={language}/>;
+    return embedded?content:createPortal(content,document.body);
+  }
+  if(configured&&!loading&&!Capacitor.isNativePlatform()&&(webFreeAccess||webTrialAccess)&&(!session||session.isEmailTrial)){
+    const content=<MemberAuth language={language} modalRef={modalRef} embedded={embedded} onClose={onClose}/>;
+    return embedded?content:createPortal(content,document.body);
   }
   if(configured&&!loading&&(!session||session.isEmailTrial)){
     const trial=<EmailTrialAccount webFreeAccess={webFreeAccess} signInError={signInError} language={language} session={session} usage={usage} billing={billing} webBillingEnabled={webBillingEnabled} openCheckout={openCheckout} switchGuestCheckout={switchGuestCheckout} startEmailTrial={startEmailTrial} sendMagicLink={sendMagicLink} signOut={signOut} onContinue={()=>{onClose?.();if(embedded)window.location.hash='/';}} modalRef={modalRef} embedded={embedded} onClose={onClose}/>;
@@ -525,7 +546,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
         {TEMPORARY_PUBLIC_INTERVIEWS&&!session ? null : !configured ? <div className="account-message">{copy.unavailable}</div> : loading ? <div className="account-loading" role="status">{language==='es'?'Recuperando tu sesión…':'Restoring your session…'}</div> : session ? (
           <>
             <GlassCard className="account-overview"><span className="glass-icon" aria-hidden="true"><GlassIcon name="◎"/></span><div className="account-identity"><span>{copy.signedIn}</span><strong>{session.user.email}</strong></div>
-            <div className="account-access"><span>{copy.usage}</span><strong>{usage?.tier === "pro" ? "PRO" : copy.free}</strong><small>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Acceso web gratis · sin vencimiento":"Free web access · no expiration"):usage?.access?.status==="trial_active"?(language==="es"?"Prueba activa · sin cuota personal":"Trial active · no personal quota"):usage?.access?.status==="trial_expired"?(language==="es"?"Prueba finalizada":"Trial ended"):copy.optional}</small></div>
+            <div className="account-access"><span>{copy.usage}</span><strong>{usage?.tier === "pro" ? "PRO" : copy.free}</strong><small>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Acceso web gratis · sin vencimiento":"Free web access · no expiration"):usage?.access?.status==="trial_active"?(webTrialAccess?(language==="es"?`Prueba activa · ${usage.access.remainingDays} días restantes`:`Trial active · ${usage.access.remainingDays} days left`):(language==="es"?"Prueba activa · sin cuota personal":"Trial active · no personal quota")):usage?.access?.status==="subscription_required"?(language==="es"?"Elige un plan para iniciar la prueba":"Choose a plan to start trial"):usage?.access?.status==="trial_expired"?(language==="es"?"Prueba finalizada":"Trial ended"):webTrialAccess?(language==="es"?"Consulta tu suscripción y próxima renovación":"Check your subscription and next renewal"):copy.optional}</small></div>
             {!webFreeAccess&&usage?.access?.trialEndsAt && <p>{language==="es"?"Fin de la prueba: ":"Trial ends: "}{new Date(usage.access.trialEndsAt).toLocaleString(language==="es"?"es-US":"en-US")}</p>}
             {usage?.metering?.total && (
               <p className="account-metering-note">
@@ -534,7 +555,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
             )}
             </GlassCard>
             {usageFeatures.length > 0 && (
-              <GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={webFreeAccess?(language==='es'?`Hasta ${webFreeAccess.dailyActions} acciones de IA por día para cuentas gratuitas.`:`Up to ${webFreeAccess.dailyActions} AI actions per day for free accounts.`):language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
+              <GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={webTrialAccess&&usage?.tier==="pro"?(language==="es"?"Tu plan está activo. Consulta fechas de cobro y cancelación en Stripe.":"Your plan is active. Check billing and cancellation dates in Stripe."):(webFreeAccess||webTrialAccess)?(language==='es'?`Hasta ${(webFreeAccess||webTrialAccess).dailyActions} acciones de IA por día para cuentas gratuitas.`:`Up to ${(webFreeAccess||webTrialAccess).dailyActions} AI actions per day for free accounts.`):language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
                 <span className="account-usage-title">{copy.usageTitle}</span>
                 {usageFeatures.map(([feature, item]) => {
                   const pro=usage?.tier==="pro";
@@ -543,7 +564,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
                   return (
                     <GlassCard className="account-usage-row" key={feature}><span className="glass-icon" aria-hidden="true"><GlassIcon name={({writing:"✎",speaking:"♬",realInterview:"◎",classicInterview:"▤"})[feature]}/></span>
                       <span>{FEATURE_LABELS[language === "es" ? "es" : "en"][feature] || feature}</span>
-                      <strong>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Límite diario compartido":"Shared daily limit"):usage?.access?.allowed ? (language==="es"?"Sin cuotas personales":"No personal quota") : (language==="es"?"Requiere acceso":"Access required")}</strong>
+                      <strong>{(webFreeAccess||webTrialAccess)&&usage?.tier!=="pro"?(language==="es"?"Límite diario compartido":"Shared daily limit"):usage?.access?.allowed ? (language==="es"?"Sin cuotas personales":"No personal quota") : (language==="es"?"Requiere acceso":"Access required")}</strong>
                     </GlassCard>
                   );
                 })}
@@ -558,7 +579,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
             {status && <p className={`account-status ${status}`}>{status === "sent" ? copy.sent : copy.error}</p>}
           </form>
         )}
-        {webFreeAccess ? <GlassSection className="account-pricing" icon="◎" title={language==='es'?'Acceso web gratuito':'Free web access'} description={language==='es'?'El estudio no tiene límite. La IA tiene un máximo diario y no requiere tarjeta.':'Study without limits. AI use has a daily limit and requires no card.'}>
+        {webTrialAccess&&usage?.tier!=='pro'?<TrialPlanPicker language={language} usage={usage} billing={billing} openCheckout={openCheckout}/>:webFreeAccess ? <GlassSection className="account-pricing" icon="◎" title={language==='es'?'Acceso web gratuito':'Free web access'} description={language==='es'?'El estudio no tiene límite. La IA tiene un máximo diario y no requiere tarjeta.':'Study without limits. AI use has a daily limit and requires no card.'}>
           {usage?.tier==="pro"&&<p>{language==='es'?'El acceso gratuito no cancela suscripciones existentes. Revisa la renovación donde contrataste tu plan.':'Free web access does not cancel existing subscriptions. Check renewal settings with your original provider.'}</p>}
           {usage?.tier==="pro"&&billing?.portalAvailable&&<button className="account-billing-manage" type="button" onClick={()=>startBillingAction("portal")} disabled={Boolean(billingAction)}>{copy.manageSubscription}</button>}
           {billingError&&<p role="alert">{billingErrorMessage(billingError,language)}</p>}
@@ -568,23 +589,24 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
             <li>{language === "es" ? "Entrevistas y conversaciones con Sahara, Kevin y William" : "Interviews and conversations with Sahara, Kevin and William"}</li>
             <li>{language === "es" ? "Transcripción y comentarios de IA sin cuotas de práctica" : "Transcription and AI feedback without practice quotas"}</li>
             <li>{language === "es" ? "Práctica de lectura y escritura con IA" : "AI-supported reading and writing practice"}</li>
-            <li>{language === "es" ? "El estudio básico sigue gratis sin suscripción" : "Basic study remains free without a subscription"}</li>
+            <li>{webTrialAccess?(language==="es"?"Acceso a todo el estudio, juegos y PDF":"All study, games and PDFs included"):(language === "es" ? "El estudio básico sigue gratis sin suscripción" : "Basic study remains free without a subscription")}</li>
           </ul>
           <p>{language === "es" ? "Consulta tus límites disponibles en esta cuenta. Se aplican límites diarios de uso." : "Check your available allowances in this account. Daily usage limits apply."}</p>
-          {Capacitor.getPlatform() === 'ios' && session && !session.isEmailTrial ? <AppleSubscriptionPlans session={session} language={language} onVerified={refreshUsage}/> : webBillingEnabled && session ? (
+          {Capacitor.getPlatform() === 'ios' && session && !session.isEmailTrial ? <AppleSubscriptionPlans session={session} language={language} onVerified={refreshUsage}/> : (webBillingEnabled||webTrialAccess&&billing?.portalAvailable&&usage?.tier==="pro") && session ? (
             usage?.tier === "pro" ? (
               <button className="account-billing-manage" type="button" onClick={() => startBillingAction("portal")} disabled={Boolean(billingAction)}>{billingAction ? copy.openingCheckout : copy.manageSubscription}</button>
             ) : (
               <div className="account-billing-actions">
                 <button type="button" onClick={() => startBillingAction("monthly")} disabled={Boolean(billingAction)}><b>{billingAction==='monthly'?copy.openingCheckout:copy.monthly}</b><small>${(Number(billing.introductoryOfferEnabled ? billing.introductoryMonthlyPriceCents : billing.monthlyPriceCents) / 100).toFixed(2)}/mo</small></button>
                 <button type="button" onClick={() => startBillingAction("annual")} disabled={Boolean(billingAction)}><b>{billingAction==='annual'?copy.openingCheckout:language==='es'?'ANUAL':'ANNUAL'}</b><small>${(Number(billing.annualPriceCents || PRO_PLAN.annualPriceCents) / 100).toFixed(2)}/yr</small></button>
-                {billingAction&&<p role="status" aria-live="polite">{language==='es'?'Abriendo el pago seguro de Stripe…':'Opening secure Stripe checkout…'}</p>}<p>{language === "es" ? "La prueba gratuita de la app se activa sin tarjeta. Si contratas una suscripción, Stripe cobra el plan elegido con renovación automática; no comienza otra prueba de siete días. Revisa las condiciones antes de confirmar y administra la suscripción en Mi cuenta." : "The app trial needs no card. Purchasing a subscription charges the selected plan in Stripe with automatic renewal; it does not start another seven-day trial. Review the terms before confirming and manage the subscription in My account."}</p><em>{copy.secureCheckout}</em>
+                {billingAction&&<p role="status" aria-live="polite">{language==='es'?'Abriendo el pago seguro de Stripe…':'Opening secure Stripe checkout…'}</p>}<p>{language === "es" ? "La prueba gratuita de la app se activa sin tarjeta. Si contratas una suscripción, Stripe cobra el plan elegido con renovación automática; no comienza otra prueba gratuita. Revisa las condiciones antes de confirmar y administra la suscripción en Mi cuenta." : "The app trial needs no card. Purchasing a subscription charges the selected plan in Stripe with automatic renewal; it does not start another free trial. Review the terms before confirming and manage the subscription in My account."}</p><em>{copy.secureCheckout}</em>
               </div>
             )
           ) : <><button className="account-billing-manage" type="button" disabled>{language==='es'?'Actualizar a PRO →':'Upgrade to PRO →'}</button><em>{webBillingEnabled ? (language === 'es' ? 'Inicia sesión con tu correo para comenzar los 7 días gratis de PRO.' : 'Sign in with your email to start your 7-day PRO trial.') : copy.pricingStatus}</em></>}
           {billingError && <div role="alert" className="account-status error account-billing-error"><p>{billingErrorMessage(billingError,language)}</p><small>{language==='es'?'Referencia de soporte: ':'Support reference: '}{billingError.reference||billingError.code}</small>{billingError.code==='subscription_already_active'&&<button type="button" onClick={()=>startBillingAction('portal')}>{copy.manageSubscription}</button>}</div>}
           {Capacitor.isNativePlatform() && Capacitor.getPlatform() !== 'ios' && <small>{language === "es" ? "Las compras y la restauración en esta tienda todavía no están disponibles." : "Purchases and restoration in this store are not available yet."}</small>}
         </GlassSection>:<p role="status">{language==='es'?'Acceso temporal de pruebas: no necesitas contratar PRO ni iniciar sesión para practicar entrevistas. Se mantienen límites globales del servicio.':'Temporary testing access: no PRO subscription or sign-in is needed to practice interviews. Global service limits still apply.'}</p>}
+        {session&&!session.isEmailTrial&&!Capacitor.isNativePlatform()&&<MemberProfile language={language}/>}
         {session&&<GlassSection className="account-management" icon="⚙" title={language==='es'?'Administración de la cuenta':'Account management'} description={language==='es'?'Gestiona y protege tu información.':'Manage and protect your information.'}><div className="account-management-grid">            <button className="account-primary account-export" onClick={downloadAccountData} disabled={exporting} type="button">
               <span>{exporting ? copy.exporting : copy.exportData}</span><b>↓</b>
             </button>

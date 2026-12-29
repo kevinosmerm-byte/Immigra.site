@@ -23,6 +23,7 @@ export function WebHeader({lang,setLang,page}) {
           <a href="#/" aria-current={!page?'page':undefined}>{t('Inicio','Home')}</a>
           {!webFreeAccess&&<a href="#/account">{t('Planes','Plans')}</a>}
           <a href="#/help" aria-current={page==='help'?'page':undefined}>{t('Recursos','Resources')}</a>
+          <a href="#/profile">{t("Mi perfil","My profile")}</a>
           <a href="#/settings" aria-current={page==='settings'?'page':undefined}>{t('Ajustes','Settings')}</a>
           <a href={howItWorksVideo} target="_blank" rel="noopener noreferrer">{t('Cómo funciona','How it works')}</a>
         </nav>

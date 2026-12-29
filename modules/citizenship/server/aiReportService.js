@@ -1,12 +1,13 @@
 import {createCipheriv,createDecipheriv,createHash,randomBytes} from 'node:crypto';
 export const AI_REPORT_EVENT='ai_content_report';
-const categories=new Set(['incorrect','legal_advice','offensive','privacy','other']);
+const categories=new Set(['incorrect','legal_advice','offensive','privacy','other','suggestion','comment']);
 const modules=new Set(['citizenship','asylum','residency','general']);
 const invalid=()=>Object.assign(Error('Invalid report'),{status:400,code:'invalid_report'});
 export function validateAiReport(body){
  if(!body||typeof body!=='object'||Array.isArray(body)||!categories.has(body.category)||!modules.has(body.module)||!/^[-0-9a-f]{36}$/i.test(body.reportId||''))throw invalid();
  if(typeof body.note!=='string'||body.note.length>1000||typeof body.responseExcerpt!=='string'||body.responseExcerpt.length>1200)throw invalid();
  if(body.responseExcerpt&&body.includeResponse!==true)throw invalid();
+ if(['suggestion','comment'].includes(body.category)&&(!body.note.trim()||body.includeResponse||body.responseExcerpt||body.module!=='general'))throw invalid();
  if(!['es','en'].includes(body.locale))throw invalid();
  return {reportId:body.reportId,category:body.category,module:body.module,locale:body.locale,includeResponse:body.includeResponse===true,note:body.note.trim(),responseExcerpt:body.includeResponse===true?body.responseExcerpt.trim():''};
 }
@@ -32,5 +33,10 @@ export function createAiReportStore({db,secret,now=Date.now}){
  }
  async function removeForUser(userId){available();const result=await db.from('usage_events').delete().eq('user_id',userId).eq('event_name',AI_REPORT_EVENT);fail(result.error);}
  async function purge(){available();const result=await db.from('usage_events').delete().eq('event_name',AI_REPORT_EVENT).lt('created_at',new Date(now()-30*86400000).toISOString());fail(result.error);}
- return {submit,exportForUser,removeForUser,purge};
+ async function listFeedback(){
+  available();const result=await db.from('usage_events').select('metadata,created_at').eq('event_name',AI_REPORT_EVENT)
+   .in('metadata->>category',['suggestion','comment']).gte('created_at',new Date(now()-30*86400000).toISOString()).order('created_at',{ascending:false}).limit(100);fail(result.error);
+  return (result.data||[]).map(row=>{const {category,reportId,locale,encrypted}=row.metadata;return {category,reportId,locale,note:decrypt(encrypted).note,createdAt:row.created_at};});
+ }
+ return {submit,exportForUser,removeForUser,purge,listFeedback};
 }
