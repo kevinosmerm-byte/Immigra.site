@@ -14,6 +14,7 @@ import EmailProfile from '../../../shared/EmailProfile.jsx';
 import CoachCall from '../CoachCall.jsx';
 import CallView from '../../../shared/interview-ui/CallView.jsx';
 import PlatformHome from '../PlatformHome.jsx';
+import DownloadableResources from './DownloadableResources.jsx';
 import { queueSavedQuestion, syncSavedQuestions } from "./savedQuestions.js";
 import { MyCivicsProfile } from "./MyCivicsProfile.jsx";
 import { saveCivicProfile } from "./civicProfileStorage.js";
@@ -476,7 +477,7 @@ function AppContent({ userKey,platformLanguage,onPlatformLanguageChange }) {
   ));
   const screen = navigation.current;
   const previousScreen = navigation.entries.at(-1);
-  const previousScreenLabel = (fallback = "home") => language === "es" ? ({home:"Inicio",practice:"Práctica",civics:"Civismo",english:"Inglés",reading:"Lectura",writing:"Escritura",coach:"Sarah",progress:"Progreso",immigrationHelp:"Ayuda",podcasts:"Podcasts",quiz:"Examen",civicsGuide:"Guía",interview:"Entrevista",profile:"Perfil",uscisTracker:"Mi proceso"})[previousScreen || fallback] || "Volver" : ({
+  const previousScreenLabel = (fallback = "home") => language === "es" ? ({home:"Inicio",practice:"Práctica",civics:"Civismo",english:"Inglés",reading:"Lectura",writing:"Escritura",coach:"Sarah",progress:"Progreso",immigrationHelp:"Ayuda",podcasts:"Podcasts",quiz:"Examen",civicsGuide:"Guía",downloads:"Archivos descargables",interview:"Entrevista",profile:"Perfil",uscisTracker:"Mi proceso"})[previousScreen || fallback] || "Volver" : ({
     home: "Home",
     practice: "Practice",
     civics: "Civics",
@@ -489,6 +490,7 @@ function AppContent({ userKey,platformLanguage,onPlatformLanguageChange }) {
     podcasts: "Podcasts",
     quiz: "Quiz",
     civicsGuide: "Study Guide",
+    downloads: "Downloadable resources",
     interview: "Interview",
   })[previousScreen || fallback] || "Back";
   const [coachMode, setCoachMode] = useState("welcome");
@@ -1087,6 +1089,8 @@ function AppContent({ userKey,platformLanguage,onPlatformLanguageChange }) {
   if (screen === "podcasts") {
     return <PodcastLibrary language={language} onBack={() => goBack("home")} />;
   }
+
+  if (screen === "downloads") return <DownloadableResources language={language} onBack={() => goBack("home")} />;
 
   if (screen === "civicsGuide") {
     return (
