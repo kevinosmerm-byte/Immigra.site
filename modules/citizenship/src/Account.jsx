@@ -539,15 +539,8 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
     const trial=<EmailTrialAccount webFreeAccess={webFreeAccess} signInError={signInError} language={language} session={session} usage={usage} billing={billing} webBillingEnabled={webBillingEnabled} openCheckout={openCheckout} switchGuestCheckout={switchGuestCheckout} startEmailTrial={startEmailTrial} sendMagicLink={sendMagicLink} signOut={signOut} onContinue={()=>{onClose?.();if(embedded)window.location.hash='/';}} modalRef={modalRef} embedded={embedded} onClose={onClose}/>;
     return embedded?trial:createPortal(trial,document.body);
   }
-  const content = (
-    <div className={embedded ? "account-page" : "account-backdrop citizenship-surface"} role="presentation" onClick={(event) => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
-      <section ref={modalRef} className="account-sheet" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="account-title">
-        {!embedded&&<button className="account-close" onClick={onClose} type="button" aria-label={copy.close}>×</button>}
-        <div className="liquid-page-heading"><span className="text-slate-600!">{language==='es'?'TU CUENTA':'YOUR ACCOUNT'}</span><h1 id="account-title" className="text-slate-950!">{language==='es'?'Tu cuenta de Immigra':'Your Immigra account'}</h1><p className="text-slate-700!">{webFreeAccess?(language==='es'?'El acceso web es gratuito y no vence.':'Web access is free and does not expire.'):TEMPORARY_PUBLIC_INTERVIEWS&&!session?(language==='es'?'Las entrevistas están abiertas temporalmente para pruebas.':'Interviews are temporarily open for testing.'):(language==='es'?'Gestiona tu suscripción, revisa tus límites y administra tu cuenta.':'Manage your subscription, review your limits and manage your account.')}</p></div>
-        {pendingGuestCheckout()&&<button type="button" className="min-h-12! rounded-xl! bg-blue-100! px-5! py-3! text-blue-950!" onClick={()=>resumeGuestCheckout()}>{language==='es'?'Ya inicié una compra · comprobar pago':'I started a purchase · check payment'}</button>}
-        {signInError&&!session&&!status&&<p role="alert">{language==='es'?'El enlace de acceso no es válido o ha caducado. Solicita uno nuevo y abre únicamente el correo más reciente.':'The sign-in link is invalid or expired. Request a new link and open only the latest email.'}</p>}
-        {TEMPORARY_PUBLIC_INTERVIEWS&&!session ? null : !configured ? <div className="account-message">{copy.unavailable}</div> : loading ? <div className="account-loading" role="status">{language==='es'?'Recuperando tu sesión…':'Restoring your session…'}</div> : session ? (
-          <>
+  const compactWebAccount=Boolean(embedded&&session&&!session.isEmailTrial&&!Capacitor.isNativePlatform());
+  const accountOverview=session?(
             <GlassCard className="account-overview"><span className="glass-icon" aria-hidden="true"><GlassIcon name="◎"/></span><div className="account-identity"><span>{copy.signedIn}</span><strong>{session.user.email}</strong></div>
             <div className="account-access"><span>{copy.usage}</span><strong>{usage?.tier === "pro" ? "PRO" : copy.free}</strong><small>{webFreeAccess&&usage?.tier!=="pro"?(language==="es"?"Acceso web gratis · sin vencimiento":"Free web access · no expiration"):usage?.access?.status==="trial_active"?(webTrialAccess?(language==="es"?`Prueba activa · ${usage.access.remainingDays} días restantes`:`Trial active · ${usage.access.remainingDays} days left`):(language==="es"?"Prueba activa · sin cuota personal":"Trial active · no personal quota")):usage?.access?.status==="subscription_required"?(language==="es"?"Elige un plan para iniciar la prueba":"Choose a plan to start trial"):usage?.access?.status==="trial_expired"?(language==="es"?"Prueba finalizada":"Trial ended"):webTrialAccess?(language==="es"?"Consulta tu suscripción y próxima renovación":"Check your subscription and next renewal"):copy.optional}</small></div>
             {!webFreeAccess&&usage?.access?.trialEndsAt && <p>{language==="es"?"Fin de la prueba: ":"Trial ends: "}{new Date(usage.access.trialEndsAt).toLocaleString(language==="es"?"es-US":"en-US")}</p>}
@@ -557,8 +550,9 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
               </p>
             )}
             </GlassCard>
-            {usageFeatures.length > 0 && (
-              <GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={webTrialAccess&&usage?.tier==="pro"?(language==="es"?"Tu plan está activo. Consulta fechas de cobro y cancelación en Stripe.":"Your plan is active. Check billing and cancellation dates in Stripe."):(webFreeAccess||webTrialAccess)?(language==='es'?`Hasta ${(webFreeAccess||webTrialAccess).dailyActions} acciones de IA por día para cuentas gratuitas.`:`Up to ${(webFreeAccess||webTrialAccess).dailyActions} AI actions per day for free accounts.`):language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
+  ):null;
+  const usageSection=usageFeatures.length>0?(
+<GlassSection className="account-usage-summary" icon="▥" title={language==='es'?'Tu uso de IA':'Your AI usage'} description={webTrialAccess&&usage?.tier==="pro"?(language==="es"?"Tu plan está activo. Consulta fechas de cobro y cancelación en Stripe.":"Your plan is active. Check billing and cancellation dates in Stripe."):(webFreeAccess||webTrialAccess)?(language==='es'?`Hasta ${(webFreeAccess||webTrialAccess).dailyActions} acciones de IA por día para cuentas gratuitas.`:`Up to ${(webFreeAccess||webTrialAccess).dailyActions} AI actions per day for free accounts.`):language==='es'?'Acceso por tiempo: siete días desde la confirmación del correo o suscripción activa.':'Time-based access: seven days from email confirmation or an active subscription.'}><div className="account-usage-grid">
                 <span className="account-usage-title">{copy.usageTitle}</span>
                 {usageFeatures.map(([feature, item]) => {
                   const pro=usage?.tier==="pro";
@@ -572,17 +566,9 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
                   );
                 })}
               </div></GlassSection>
-            )}
-          </>
-        ) : TEMPORARY_PUBLIC_INTERVIEWS ? <p role="status">{copy.optional}</p> : (
-          <form onSubmit={submit}>
-            <label className="account-label" htmlFor="account-email">{copy.email}</label>
-            <input id="account-email" className="account-input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={copy.placeholder} required />
-            <button className="account-primary" disabled={submitting} type="submit"><span>{submitting ? copy.sending : copy.send}</span><b>→</b></button>
-            {status && <p className={`account-status ${status}`}>{status === "sent" ? copy.sent : copy.error}</p>}
-          </form>
-        )}
-        {webTrialAccess&&usage?.tier!=='pro'?<TrialPlanPicker language={language} usage={usage} billing={billing} openCheckout={openCheckout}/>:webFreeAccess ? <GlassSection className="account-pricing" icon="◎" title={language==='es'?'Acceso web gratuito':'Free web access'} description={language==='es'?'El estudio no tiene límite. La IA tiene un máximo diario y no requiere tarjeta.':'Study without limits. AI use has a daily limit and requires no card.'}>
+  ):null;
+  const subscriptionSection=(
+webTrialAccess&&usage?.tier!=='pro'?<TrialPlanPicker language={language} usage={usage} billing={billing} openCheckout={openCheckout}/>:webFreeAccess ? <GlassSection className="account-pricing" icon="◎" title={language==='es'?'Acceso web gratuito':'Free web access'} description={language==='es'?'El estudio no tiene límite. La IA tiene un máximo diario y no requiere tarjeta.':'Study without limits. AI use has a daily limit and requires no card.'}>
           {usage?.tier==="pro"&&<p>{language==='es'?'El acceso gratuito no cancela suscripciones existentes. Revisa la renovación donde contrataste tu plan.':'Free web access does not cancel existing subscriptions. Check renewal settings with your original provider.'}</p>}
           {usage?.tier==="pro"&&billing?.portalAvailable&&<button className="account-billing-manage" type="button" onClick={()=>startBillingAction("portal")} disabled={Boolean(billingAction)}>{copy.manageSubscription}</button>}
           {billingError&&<p role="alert">{billingErrorMessage(billingError,language)}</p>}
@@ -608,9 +594,10 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
           ) : <><button className="account-billing-manage" type="button" disabled>{language==='es'?'Actualizar a PRO →':'Upgrade to PRO →'}</button><em>{webBillingEnabled ? (language === 'es' ? 'Inicia sesión con tu correo para comenzar los 7 días gratis de PRO.' : 'Sign in with your email to start your 7-day PRO trial.') : copy.pricingStatus}</em></>}
           {billingError && <div role="alert" className="account-status error account-billing-error"><p>{billingErrorMessage(billingError,language)}</p><small>{language==='es'?'Referencia de soporte: ':'Support reference: '}{billingError.reference||billingError.code}</small>{billingError.code==='subscription_already_active'&&<button type="button" onClick={()=>startBillingAction('portal')}>{copy.manageSubscription}</button>}</div>}
           {Capacitor.isNativePlatform() && Capacitor.getPlatform() !== 'ios' && <small>{language === "es" ? "Las compras y la restauración en esta tienda todavía no están disponibles." : "Purchases and restoration in this store are not available yet."}</small>}
-        </GlassSection>:<p role="status">{language==='es'?'Acceso temporal de pruebas: no necesitas contratar PRO ni iniciar sesión para practicar entrevistas. Se mantienen límites globales del servicio.':'Temporary testing access: no PRO subscription or sign-in is needed to practice interviews. Global service limits still apply.'}</p>}
-        {session&&!session.isEmailTrial&&!Capacitor.isNativePlatform()&&<MemberProfile language={language}/>}
-        {session&&<GlassSection className="account-management" icon="⚙" title={language==='es'?'Administración de la cuenta':'Account management'} description={language==='es'?'Gestiona y protege tu información.':'Manage and protect your information.'}><div className="account-management-grid">            <button className="account-primary account-export" onClick={downloadAccountData} disabled={exporting} type="button">
+        </GlassSection>:<p role="status">{language==='es'?'Acceso temporal de pruebas: no necesitas contratar PRO ni iniciar sesión para practicar entrevistas. Se mantienen límites globales del servicio.':'Temporary testing access: no PRO subscription or sign-in is needed to practice interviews. Global service limits still apply.'}</p>
+  );
+  const managementSection=session?(
+<GlassSection className="account-management" icon="⚙" title={language==='es'?'Administración de la cuenta':'Account management'} description={language==='es'?'Gestiona y protege tu información.':'Manage and protect your information.'}><div className="account-management-grid">            <button className="account-primary account-export" onClick={downloadAccountData} disabled={exporting} type="button">
               <span>{exporting ? copy.exporting : copy.exportData}</span><b>↓</b>
             </button>
             {exportError && <p className="account-status error">{copy.exportError}</p>}
@@ -630,7 +617,38 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
                 {deleteError && <p className="account-status error">{deleteError === "active_subscription_requires_cancellation" ? copy.deleteActiveSubscription : copy.deleteError}</p>}
               </div>
             )}
-</div></GlassSection>}
+</div></GlassSection>
+  ):null;
+  const content = (
+    <div className={embedded ? "account-page" : "account-backdrop citizenship-surface"} role="presentation" onClick={(event) => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
+      <section ref={modalRef} className={compactWebAccount?"account-sheet account-social-sheet":"account-sheet"} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-labelledby="account-title">
+        {!embedded&&<button className="account-close" onClick={onClose} type="button" aria-label={copy.close}>×</button>}
+        {!compactWebAccount&&<div className="liquid-page-heading"><span className="text-slate-600!">{language==='es'?'TU CUENTA':'YOUR ACCOUNT'}</span><h1 id="account-title" className="text-slate-950!">{language==='es'?'Tu cuenta de Immigra':'Your Immigra account'}</h1><p className="text-slate-700!">{webFreeAccess?(language==='es'?'El acceso web es gratuito y no vence.':'Web access is free and does not expire.'):TEMPORARY_PUBLIC_INTERVIEWS&&!session?(language==='es'?'Las entrevistas están abiertas temporalmente para pruebas.':'Interviews are temporarily open for testing.'):(language==='es'?'Gestiona tu suscripción, revisa tus límites y administra tu cuenta.':'Manage your subscription, review your limits and manage your account.')}</p></div>}
+        {pendingGuestCheckout()&&<button type="button" className="min-h-12! rounded-xl! bg-blue-100! px-5! py-3! text-blue-950!" onClick={()=>resumeGuestCheckout()}>{language==='es'?'Ya inicié una compra · comprobar pago':'I started a purchase · check payment'}</button>}
+        {signInError&&!session&&!status&&<p role="alert">{language==='es'?'El enlace de acceso no es válido o ha caducado. Solicita uno nuevo y abre únicamente el correo más reciente.':'The sign-in link is invalid or expired. Request a new link and open only the latest email.'}</p>}
+        {TEMPORARY_PUBLIC_INTERVIEWS&&!session ? null : !configured ? <div className="account-message">{copy.unavailable}</div> : loading ? <div className="account-loading" role="status">{language==='es'?'Recuperando tu sesión…':'Restoring your session…'}</div> : session ? (
+          <>
+            {!compactWebAccount&&accountOverview}
+            {!compactWebAccount&&usageSection}
+
+          </>
+        ) : TEMPORARY_PUBLIC_INTERVIEWS ? <p role="status">{copy.optional}</p> : (
+          <form onSubmit={submit}>
+            <label className="account-label" htmlFor="account-email">{copy.email}</label>
+            <input id="account-email" className="account-input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={copy.placeholder} required />
+            <button className="account-primary" disabled={submitting} type="submit"><span>{submitting ? copy.sending : copy.send}</span><b>→</b></button>
+            {status && <p className={`account-status ${status}`}>{status === "sent" ? copy.sent : copy.error}</p>}
+          </form>
+        )}
+        {!compactWebAccount&&subscriptionSection}
+        {compactWebAccount?<MemberProfile language={language} headingId="account-title" subscription={<div className="member-subscription-content">
+          {!webFreeAccess&&usage?.access?.trialEndsAt&&<p className="member-status">{language==='es'?'Fin de la prueba: ':'Trial ends: '}{new Date(usage.access.trialEndsAt).toLocaleString(language==='es'?'es-US':'en-US')}</p>}
+          {subscriptionSection}
+        </div>} aiUsage={<div className="member-usage-content">
+          {usageSection||<p>{language==='es'?'No hay información de uso disponible todavía.':'Usage information is not available yet.'}</p>}
+          {usage?.metering?.total&&<p className="account-metering-note"><strong>{Number(usage.metering.total.requests)||0}</strong> {copy.requests}</p>}
+        </div>} management={managementSection}/>:session&&!session.isEmailTrial&&!Capacitor.isNativePlatform()&&<MemberProfile language={language}/>}
+        {!compactWebAccount&&session&&managementSection}
         <p className="account-note">{webTrialAccess?(language==="es"?"Gestiona tu suscripción y cancela desde Mi cuenta antes del próximo cobro. Las funciones de tu cuenta permanecen disponibles al finalizar el acceso.":"Manage or cancel your subscription in My account before the next charge. Your account features remain available after study access ends."):webFreeAccess?(language==="es"?"El estudio web es gratuito; una cuenta verificada permite practicar con IA dentro del límite diario.":"Web study is free; a verified account allows AI practice within the daily limit."):copy.optional}</p>
       </section>
     </div>
