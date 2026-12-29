@@ -114,7 +114,12 @@ function StarterSession({lang, user, session, configured, webFreeAccess, sendMag
         <p>{t('Intenta responder en voz alta antes de ver las opciones.','Try answering out loud before you look at the choices.')}</p>
         <button className="cta" onClick={()=>{setShowChoices(true); requestAnimationFrame(()=>firstChoice.current?.focus());}}>{t('Ver opciones','Show choices')}</button>
       </> : <div className="starter-choices">{question.choices.map((choice,i)=><button ref={i===0?firstChoice:undefined} key={choice} disabled={selection!==null} data-result={selection===null?undefined:i===question.correct?'correct':i===selection?'review':undefined} onClick={()=>setSelection(i)}>{choice}</button>)}</div>}
-      {selection!==null && <><p role="status">{selection===question.correct?t('¡Correcto!','Correct!'):t('Para repasar.','Worth reviewing.')} {t('Respuesta en inglés: ','Answer: ')}<span lang="en">{question.answer}</span></p><button className="cta" onClick={next}>{lastQuestion?t('Ver mi avance','See my progress'):t('Siguiente pregunta','Next question')}</button></>}
+      {selection!==null && <>
+        <p id="starter-feedback" role="status">{selection===question.correct?t('¡Correcto!','Correct!'):t('Para repasar.','Worth reviewing.')} {t('Respuesta en inglés: ','Answer: ')}<span lang="en">{question.answer}</span></p>
+        <button type="button" className="cta" autoFocus aria-describedby="starter-feedback" onClick={next}>
+          {lastQuestion?t('Ver mi avance','See my progress'):t('Siguiente pregunta','Next question')}
+        </button>
+      </>}
     </>}
     <div><a className="starter-link" href={practice}>{t('Abrir el banco de civismo','Open the civics study bank')}</a></div>
   </section>;
