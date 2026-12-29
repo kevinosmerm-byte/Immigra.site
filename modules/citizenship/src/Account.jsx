@@ -631,7 +631,7 @@ export function AccountSheet({ language = "en", onClose, embedded = false }) {
               </div>
             )}
 </div></GlassSection>}
-        <p className="account-note">{copy.optional}</p>
+        <p className="account-note">{webTrialAccess?(language==="es"?"Gestiona tu suscripción y cancela desde Mi cuenta antes del próximo cobro. Las funciones de tu cuenta permanecen disponibles al finalizar el acceso.":"Manage or cancel your subscription in My account before the next charge. Your account features remain available after study access ends."):webFreeAccess?(language==="es"?"El estudio web es gratuito; una cuenta verificada permite practicar con IA dentro del límite diario.":"Web study is free; a verified account allows AI practice within the daily limit."):copy.optional}</p>
       </section>
     </div>
   );
