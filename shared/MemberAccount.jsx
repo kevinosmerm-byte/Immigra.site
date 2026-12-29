@@ -35,7 +35,7 @@ export function MemberAuth({language='es',modalRef,embedded,onClose}){
    <button type="submit" disabled={busy}>{busy?t('Un momento…','One moment…'):mode==='create'?t('Crear cuenta gratis','Create free account'):mode==='login'?t('Entrar','Sign in'):t('Enviar enlace seguro','Send secure link')}</button>
   </form>
   <div className="member-tabs"><button type="button" disabled={busy} onClick={()=>{setMode('reset');setMessage('');}}>{t('Olvidé mi contraseña','Forgot password')}</button><button type="button" disabled={busy} onClick={()=>{setMode('link');setMessage('');}}>{t('Entrar con enlace por correo','Sign in with email link')}</button></div>
-  <GoogleSignInButton language={language} disabled={busy} onBusyChange={setBusy}/>
+  <GoogleSignInButton language={language} disabled={busy} onBusyChange={setBusy} accountGlass/>
   {session?.isEmailTrial&&<button type="button" className="member-secondary" onClick={()=>signOut().catch(()=>setMessage(t('No pudimos cerrar sesión.','Could not sign out.')))}>{t('Usar otra cuenta','Use another account')}</button>}
   {message&&<p role="status" className="member-status">{message}</p>}
   <p><a href={es?'/privacidad':'/privacy'}>{t('Privacidad','Privacy')}</a> · <a href={es?'/terminos':'/terms'}>{t('Términos de uso','Terms of use')}</a></p>
