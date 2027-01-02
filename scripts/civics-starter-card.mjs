@@ -16,8 +16,8 @@ export function starterCard(lang, {webTrial = false} = {}) {
     <div class="starter-choices" role="group" aria-label="${t('Elige una respuesta','Choose an answer')}" hidden>
       ${q.choices.map((label,i) => `<button type="button" data-choice="${i}">${e(label)}</button>`).join('')}
     </div>
-    <p class="starter-feedback" role="status"></p>
-    <div class="starter-next" hidden><a class="cta" href="/?lang=${lang}#${starterRoute}">${action} →</a><small>${nextStep}</small></div>
+    <p class="starter-feedback" id="starter-feedback" role="status"></p>
+    <div class="starter-next" hidden><a class="cta" href="/?lang=${lang}#${starterRoute}" aria-describedby="starter-feedback starter-next-step">${action} →</a><small id="starter-next-step">${nextStep}</small></div>
     <noscript><details><summary>${t('Ver respuesta en inglés','Show the answer')}</summary><p lang="en">${e(q.answer)}</p></details><a href="/?lang=${lang}#${starterRoute}">${action}</a>${webTrial ? '<small>'+nextStep+'</small>' : ''}</noscript>
   </div>`;
 }

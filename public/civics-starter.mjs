@@ -48,7 +48,14 @@ if (card) {
     if (!correct) button.dataset.result = 'review';
     for (const option of choices.children) option.disabled = true;
     const lead = correct ? (es ? '¡Correcto!' : 'Correct!') : (es ? 'Para repasar.' : 'Worth reviewing.');
-    feedback.textContent = lead + ' ' + (es ? 'Respuesta en inglés: ' : 'Answer: ') + card.dataset.answer;
+    const answer = document.createElement('span');
+    answer.lang = 'en';
+    answer.textContent = card.dataset.answer;
+    if (es) {
+      feedback.append(`${lead} La respuesta es «${correctButton.textContent}». En inglés, «`, answer, '».');
+    } else {
+      feedback.append(`${lead} The answer is “`, answer, '”.');
+    }
     try { localStorage.setItem(sampleKey, JSON.stringify({review: !correct, time: Date.now()})); } catch {}
     next.hidden = false;
     continuePractice();
