@@ -16,12 +16,17 @@ const WelcomeGate=module.exports.default;
 const makeStorage=()=>{const values=new Map();return {getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value),values};};
 
 // Render the real welcome gate, not only its resolver, with links emitted by all six guides.
-for(const page of seoPages)for(const browserLanguage of ['en-US','es-MX'])for(const returning of [false,true]){
- test(`${page.path}: ${browserLanguage}, ${returning?'returning with opposite preference':'fresh'} entry`,()=>{
+for(const page of seoPages)for(const entry of ['module','home'])
+for(const browserLanguage of ['en-US','es-MX'])for(const returning of [false,true]){
+ test(`${page.path} to ${entry}: ${browserLanguage}, ${returning?'returning with opposite preference':'fresh'} entry`,()=>{
+  const home=entry==='home';
   const html=publicPageHtml([page.path,page.lang,page.heading],'');
-  const href=html.match(/data-seo-start href="(\/\?lang=[^" ]+)"/)[1];
+  const href=home
+   ? html.match(/<header><a href="([^"]+)"[^>]*>IMMIGRA<\/a>/)[1]
+   : html.match(/data-seo-start href="(\/\?lang=[^" ]+)"/)[1];
   const url=new URL(href,'https://immigra.site');
-  assert.equal(url.hash, '#/' + page.module);
+  assert.equal(url.hash, home ? '' : '#/' + page.module);
+  if(home)assert.equal(href,`/?lang=${page.lang}`);
   const storage=makeStorage();
   if(returning)storage.setItem(LANGUAGE_KEY,page.lang==='es'?'en':'es');
   const names=['localStorage','location','navigator','matchMedia'];
@@ -47,6 +52,14 @@ for(const page of seoPages)for(const browserLanguage of ['en-US','es-MX'])for(co
   }
  });
 }
+
+test('the home link keeps the guide language and a localized name in every access mode',()=>{
+ for(const page of seoPages)for(const mode of [{},{webFree:true},{webTrial:true}]){
+  const html=publicPageHtml([page.path,page.lang,page.heading],'',mode);
+  const label=page.lang==='es'?'Inicio':'Home';
+  assert.ok(html.includes(`<header><a href="/?lang=${page.lang}" aria-label="IMMIGRA, ${label}">IMMIGRA</a>`),page.path);
+ }
+});
 
 test('invalid hints preserve the saved preference; blocked storage still respects explicit entry',()=>{
  const storage=makeStorage();storage.setItem(LANGUAGE_KEY,'es');
